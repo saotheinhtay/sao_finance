@@ -1,12 +1,4 @@
-from fastapi import FastAPI
+"""Compatibility entry point; canonical application lives in app.main."""
+from app.main import app
 
-app = FastAPI(
-    title="SAO Finance API",
-    version="0.1.0",
-    description="Multi-tenant financial services platform API.",
-)
-
-
-@app.get("/health", tags=["operations"])
-async def health() -> dict[str, str]:
-    return {"status": "ok"}
+__all__ = ["app"]
