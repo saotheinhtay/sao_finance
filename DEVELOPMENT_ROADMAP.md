@@ -83,8 +83,10 @@ Target branch: `develop`
 - [x] Enforce that branch-scoped memberships reference a branch belonging to the same organization at the database level.
 - [x] Add PostgreSQL integration coverage for partner/branch authorization boundaries and cross-tenant member, merchant, and ledger directory access.
 - [ ] Add cross-tenant authorization integration tests for every tenant-owned API resource.
-- [ ] Add property-based tests for ledger balance, idempotency, and currency isolation (implementation committed; CI verification pending).
+- [x] Add property-based tests for ledger balance, idempotency, and currency isolation (CI verified on commit 832422de).
 - [x] Complete source-level identity, audit-event, and tenant RLS review; remediation findings are documented in PHASE_14_4_IDENTITY_AUDIT_RLS_REVIEW.md.
+- [x] Add trusted authenticated-user context lifecycle and database-enforced append-only audit events.
+- [ ] Complete membership RLS, refresh-session RLS, audit-event access policies, and organization hierarchy authorization tests.
 - [ ] Run concurrency tests for invitation acceptance, POS idempotency, and settlement approval.
 
 ## Definition of done
