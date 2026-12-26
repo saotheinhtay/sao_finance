@@ -27,3 +27,16 @@ For each run:
 ## SBOM scope and limits
 
 The generated CycloneDX SBOM describes source-tree dependencies detected by Syft. It is not yet a separate SBOM for each final container image, and it does not attest that an artifact was built from a reviewed commit. Image-specific SBOMs, provenance attestations, signed images, and release promotion gates remain follow-up work.
+
+## Initial findings and remediation record
+
+The first scan of the original images reported:
+- Backend: 4 HIGH findings in the installed cryptography package.
+- Frontend: 3 CRITICAL and 75 HIGH findings, primarily from the older Alpine-based NGINX runtime image.
+
+Remediation applied:
+- Raised the cryptography dependency floor to 50.0.0, beyond the fixed versions reported by the scanner.
+- Replaced the archived `nginxinc/nginx-unprivileged` image source with the maintained `nginx/nginx-unprivileged` image line.
+- Added an Alpine package upgrade during the frontend image build to apply current security fixes to the base image packages.
+
+The first post-upgrade scan (run 52025595970) reported zero HIGH/CRITICAL backend findings and nine remaining HIGH BusyBox-family findings in the frontend image, with no CRITICAL findings. A further image rebuild and scan is in progress after adding the Alpine package upgrade step. Review the newest report artifact before declaring the image clean.
