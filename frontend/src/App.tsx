@@ -8,6 +8,7 @@ type Tab =
   | "overview"
   | "partners"
   | "members"
+  | "invitations"
   | "merchants"
   | "payments"
   | "providers"
@@ -38,6 +39,7 @@ const navigation: { id: Tab; label: string; icon: string; group: string }[] = [
   { id: "overview", label: "Overview", icon: "⌂", group: "Workspace" },
   { id: "partners", label: "Partners", icon: "◇", group: "Workspace" },
   { id: "members", label: "Members", icon: "◎", group: "Network" },
+  { id: "invitations", label: "Invitations", icon: "✉", group: "Network" },
   { id: "merchants", label: "Merchants", icon: "▦", group: "Network" },
   { id: "payments", label: "POS payments", icon: "↗", group: "Operations" },
   { id: "providers", label: "Providers", icon: "⇆", group: "Operations" },
@@ -152,6 +154,11 @@ export default function App() {
   const [authBusy, setAuthBusy] = useState(false);
   const [error, setError] = useState("");
   const [authError, setAuthError] = useState("");
+  const [inviteEmail, setInviteEmail] = useState("");
+  const [inviteRole, setInviteRole] = useState<"cashier" | "branch_manager" | "member">("cashier");
+  const [inviteBranchId, setInviteBranchId] = useState("");
+  const [inviteToken, setInviteToken] = useState("");
+  const [inviteBusy, setInviteBusy] = useState(false);
 
   const organization = organizations.find((item) => item.organization_id === organizationId);
 
@@ -174,6 +181,32 @@ export default function App() {
       setAuthError(err instanceof Error ? err.message : "Unable to sign in");
     } finally {
       setAuthBusy(false);
+    }
+  }
+
+  async function createInvitation(event: FormEvent) {
+    event.preventDefault();
+    if (!organizationId) return;
+    setInviteBusy(true);
+    setInviteToken("");
+    setError("");
+    try {
+      const payload: DataObject = { email: inviteEmail, role: inviteRole };
+      if (inviteRole !== "member") payload.branch_id = inviteBranchId;
+      const created = await api.post<{ invitation_token: string }>(
+        "/organizations/" + organizationId + "/invitations", payload,
+      );
+      setInviteToken(created.invitation_token);
+      setInviteEmail("");
+      const [invitations, branches] = await Promise.all([
+        api.get("/organizations/" + organizationId + "/invitations"),
+        api.get("/organizations/" + organizationId + "/branches"),
+      ]);
+      setData({ invitations, branches });
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Unable to create invitation");
+    } finally {
+      setInviteBusy(false);
     }
   }
 
@@ -207,6 +240,12 @@ export default function App() {
           result = await api.get("/organizations/partners");
         } else if (tab === "members") {
           result = await api.get(`${root}/members`);
+        } else if (tab === "invitations") {
+          const [invitations, branches] = await Promise.all([
+            api.get(`${root}/invitations`),
+            api.get(`${root}/branches`),
+          ]);
+          result = { invitations, branches };
         } else if (tab === "merchants") {
           result = await api.get(`${root}/merchants`);
         } else if (tab === "providers") {
