@@ -16,6 +16,7 @@ from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_user
 from app.core.config import settings
+from app.core.mfa_policy import user_requires_mfa
 from app.core.security import (
     create_access_token, hash_password, hash_refresh_token,
     verify_password,
@@ -139,23 +140,23 @@ def _enforce_mfa_attempt_limit(user_id: UUID) -> None:
         raise HTTPException(status_code=429, detail="Too many MFA attempts. Restart login later.")
 
 
-def _create_mfa_challenge(user: User) -> str:
+def _create_mfa_challenge(user: User, purpose: str = "login") -> str:
     now = datetime.now(timezone.utc)
     payload = {
         "sub": str(user.id), "iat": now,
         "exp": now + timedelta(minutes=5), "type": "mfa_challenge",
-        "purpose": "login", "jti": secrets.token_urlsafe(24),
+        "purpose": purpose, "jti": secrets.token_urlsafe(24),
     }
     return jwt.encode(payload, settings.secret_key, algorithm="HS256")
 
 
-def _decode_mfa_challenge(token: str) -> tuple[UUID, str]:
+def _decode_mfa_challenge(token: str, purpose: str = "login") -> tuple[UUID, str]:
     try:
         payload = jwt.decode(
             token, settings.secret_key, algorithms=["HS256"],
             options={"require": ["exp", "sub", "jti"]},
         )
-        if payload.get("type") != "mfa_challenge" or payload.get("purpose") != "login":
+        if payload.get("type") != "mfa_challenge" or payload.get("purpose") != purpose:
             raise jwt.InvalidTokenError("Wrong challenge type")
         return UUID(payload["sub"]), str(payload["jti"])
     except (jwt.PyJWTError, ValueError, KeyError) as exc:
@@ -263,6 +264,10 @@ def login(payload: LoginInput, request: Request, db: Session = Depends(get_db)):
         db.add(AuditEvent(actor_user_id=user.id, action="auth.login.mfa_challenge", resource_type="user", resource_id=str(user.id)))
         db.commit()
         return LoginOutput(mfa_required=True, mfa_challenge_token=_create_mfa_challenge(user))
+    if user_requires_mfa(db, user.id):
+        db.add(AuditEvent(actor_user_id=user.id, action="auth.login.mfa_enrollment_required", resource_type="user", resource_id=str(user.id)))
+        db.commit()
+        return LoginOutput(mfa_required=True, mfa_challenge_token=_create_mfa_challenge(user, "privileged_enrollment"))
     user.last_login_at = now
     tokens = _issue_tokens(user, db)
     db.add(AuditEvent(actor_user_id=user.id, action="auth.login", resource_type="user", resource_id=str(user.id)))
@@ -311,6 +316,66 @@ def login_mfa(payload: MFALoginInput, request: Request, db: Session = Depends(ge
     db.add(AuditEvent(actor_user_id=user.id, action=f"auth.login.mfa.{factor}", resource_type="user", resource_id=str(user.id)))
     db.commit()
     return tokens
+
+
+@router.post("/mfa/required/enroll", response_model=MFAEnrollOutput)
+def mfa_required_enroll(payload: MFAEnrollmentChallengeInput, db: Session = Depends(get_db)):
+    """Start mandatory MFA enrollment without issuing a normal access token."""
+    user_id, _ = _decode_mfa_challenge(payload.challenge_token, "privileged_enrollment")
+    user = db.scalar(select(User).where(User.id == user_id).with_for_update())
+    if not user or not user.is_active or user.mfa_enabled:
+        raise HTTPException(status_code=401, detail="MFA enrollment challenge is invalid or expired")
+    set_user_context(db, user.id)
+    if not user_requires_mfa(db, user.id):
+        raise HTTPException(status_code=403, detail="Mandatory MFA enrollment is not required")
+    secret = pyotp.random_base32()
+    user.mfa_pending_secret_encrypted = _encrypt_mfa_secret(secret)
+    db.add(AuditEvent(actor_user_id=user.id, action="auth.mfa.required_enrollment_started", resource_type="user", resource_id=str(user.id)))
+    db.commit()
+    issuer = "SAO Finance"
+    return MFAEnrollOutput(
+        secret=secret,
+        provisioning_uri=pyotp.TOTP(secret).provisioning_uri(name=user.email, issuer_name=issuer),
+        issuer=issuer,
+    )
+
+
+@router.post("/mfa/required/confirm", response_model=TokenOutput)
+def mfa_required_confirm(payload: MFAEnrollmentConfirmInput, db: Session = Depends(get_db)):
+    """Confirm mandatory enrollment and issue tokens only after verified TOTP."""
+    _enforce_login_rate_limit  # Keep this endpoint behind the shared auth limiter below.
+    user_id, challenge_id = _decode_mfa_challenge(payload.challenge_token, "privileged_enrollment")
+    user = db.scalar(select(User).where(User.id == user_id).with_for_update())
+    if not user or not user.is_active or user.mfa_enabled or not user.mfa_pending_secret_encrypted:
+        raise HTTPException(status_code=401, detail="MFA enrollment challenge is invalid or expired")
+    set_user_context(db, user.id)
+    if not user_requires_mfa(db, user.id):
+        raise HTTPException(status_code=403, detail="Mandatory MFA enrollment is not required")
+    secret = _decrypt_mfa_secret(user.mfa_pending_secret_encrypted)
+    now = datetime.now(timezone.utc)
+    counter = _verify_totp(secret, payload.code, now)
+    if counter is None:
+        raise HTTPException(status_code=401, detail="Invalid MFA verification code")
+    try:
+        consumed = redis_client.set(
+            "sao:auth:mfa:challenge:" + hashlib.sha256(challenge_id.encode()).hexdigest(),
+            "1", nx=True, ex=300,
+        )
+    except RedisError as exc:
+        raise HTTPException(status_code=503, detail="MFA challenge service is unavailable") from exc
+    if not consumed:
+        raise HTTPException(status_code=401, detail="MFA enrollment challenge has already been used")
+    user.mfa_secret_encrypted = user.mfa_pending_secret_encrypted
+    user.mfa_pending_secret_encrypted = None
+    user.mfa_enabled = True
+    user.mfa_last_totp_counter = counter
+    user.last_login_at = now
+    recovery_codes = _store_recovery_codes(db, user)
+    tokens = _issue_tokens(user, db)
+    db.add(AuditEvent(actor_user_id=user.id, action="auth.mfa.required_enrollment_confirmed", resource_type="user", resource_id=str(user.id)))
+    db.commit()
+    # Recovery codes are intentionally returned once with the first authenticated session.
+    return {**tokens.model_dump(), "recovery_codes": recovery_codes}
 
 
 @router.post("/mfa/enroll", response_model=MFAEnrollOutput)
