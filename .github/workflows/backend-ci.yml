@@ -4,6 +4,10 @@ on:
   push:
     paths:
       - "backend/**"
+      - "Dockerfile.backend"
+      - "docker-compose.yml"
+      - "docker/postgres/init/**"
+      - ".env.example"
       - ".github/workflows/backend-ci.yml"
   pull_request:
     paths:
@@ -52,6 +56,10 @@ jobs:
           pip install -r backend/requirements.txt
       - name: Compile backend
         run: python -m compileall -q backend
+      - name: Validate Compose configuration
+        run: |
+          cp .env.example .env
+          docker compose config -q
       - name: Create non-superuser application role
         env:
           PGPASSWORD: sao_test_password
@@ -73,3 +81,5 @@ jobs:
       - name: Run tests
         working-directory: backend
         run: pytest -q
+      - name: Build backend container
+        run: docker build -f Dockerfile.backend -t sao-finance-api:ci .
