@@ -1,0 +1,41 @@
+# SAO Finance — Development Roadmap
+
+## Phase 1 — Foundation
+- Repository conventions, architecture decisions, CI, Docker development environment.
+- FastAPI and React application skeletons.
+- PostgreSQL, SQLAlchemy, Alembic, configuration, health checks.
+
+## Phase 2 — Identity and tenancy
+- Authentication, RBAC, organizations, partner hierarchy, branches.
+- Tenant isolation tests and audit events.
+
+## Phase 3 — Members, merchants, and POS
+- Member registration and profiles.
+- Merchant onboarding, branches, cashier workflows, POS payment intents.
+- Subscription plan and entitlement foundations.
+
+## Phase 4 — Financial core
+- Ledger account model and double-entry posting service.
+- Idempotency, reversal workflow, currency separation.
+- Financial invariants and property-based tests.
+
+## Phase 5 — Provider integrations
+- Provider adapter interfaces and sandbox contract tests.
+- MMPay and PromptPay integration only after provider onboarding and technical documentation are confirmed.
+- Signed webhooks, status inquiry, refunds and payouts only where supported.
+
+## Phase 6 — Commercial engine
+- Partner agreements and versioned commission rules.
+- Merchant subscription billing and entitlements.
+- Transparent fee calculation and margin reporting.
+
+## Phase 7 — Settlement and reconciliation
+- Settlement batches, provider statement ingestion, matching, exception queues.
+- Merchant/partner payable reports and approval workflows.
+
+## Phase 8 — Rewards, analytics, and launch readiness
+- Non-cash loyalty points and tier rules.
+- Operational dashboards, security review, load tests, disaster recovery, and pilot rollout.
+
+## Definition of done
+Each phase requires reviewed migrations, automated tests, authorization tests, documentation, observability, and an explicit security/regulatory review where financial activity is involved.
