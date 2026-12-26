@@ -86,7 +86,9 @@ Target branch: `develop`
 - [x] Add property-based tests for ledger balance, idempotency, and currency isolation (CI verified on commit 832422de).
 - [x] Complete source-level identity, audit-event, and tenant RLS review; remediation findings are documented in PHASE_14_4_IDENTITY_AUDIT_RLS_REVIEW.md.
 - [x] Add trusted authenticated-user context lifecycle and database-enforced append-only audit events.
-- [ ] Complete membership RLS, refresh-session RLS, audit-event access policies, and organization hierarchy authorization tests.
+- [x] Enable user-scoped membership discovery and selected-tenant membership RLS.
+- [x] Enable refresh-session RLS with one-token pre-auth lookup and authenticated owner-scoped rotation/logout.
+- [ ] Complete audit-event access policies and organization hierarchy authorization tests.
 - [ ] Run concurrency tests for invitation acceptance, POS idempotency, and settlement approval.
 
 ## Definition of done
