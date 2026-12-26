@@ -17,9 +17,9 @@ def setup_invitation_case():
         org = Organization(organization_type=OrganizationType.PARTNER,
                            name="Invitation Partner", code=f"INV-{suffix.upper()}")
         admin = User(email=f"partner-admin-{suffix}@example.com",
-                     full_name="Partner Admin", password_hash="unused")
+                     full_name="Partner Admin", password_hash="unused", mfa_enabled=True)
         cashier = User(email=f"cashier-{suffix}@example.com",
-                       full_name="Invited Cashier", password_hash="unused")
+                       full_name="Invited Cashier", password_hash="unused", mfa_enabled=True)
         member = User(email=f"member-{suffix}@example.com",
                       full_name="Invited Member", password_hash="unused")
         db.add_all([org, admin, cashier, member])
