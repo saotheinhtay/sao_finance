@@ -538,6 +538,9 @@ export default function App() {
   const [partnerCode, setPartnerCode] = useState("");
   const [partnerAdminUserId, setPartnerAdminUserId] = useState("");
   const [partnerBusy, setPartnerBusy] = useState(false);
+  const [partnerIdToUpdate, setPartnerIdToUpdate] = useState("");
+  const [partnerActive, setPartnerActive] = useState(true);
+  const [partnerStatusBusy, setPartnerStatusBusy] = useState(false);
   const [branchName, setBranchName] = useState("");
   const [branchCode, setBranchCode] = useState("");
   const [branchBusy, setBranchBusy] = useState(false);
@@ -771,6 +774,25 @@ export default function App() {
       setError(err instanceof Error ? err.message : "Unable to create merchant");
     } finally {
       setMerchantBusy(false);
+    }
+  }
+
+  async function updatePartnerStatus(event: FormEvent) {
+    event.preventDefault();
+    if (!partnerIdToUpdate) return;
+    setPartnerStatusBusy(true);
+    setError("");
+    try {
+      await api.request("/organizations/partners/" + partnerIdToUpdate + "/status", {
+        method: "PATCH",
+        body: JSON.stringify({ is_active: partnerActive }),
+      });
+      setData(await api.get("/organizations/partners"));
+      setPartnerIdToUpdate("");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Unable to update partner status");
+    } finally {
+      setPartnerStatusBusy(false);
     }
   }
 
@@ -1160,6 +1182,16 @@ export default function App() {
                     </div>
                   </form>
                 </>
+              )}
+              {tab === "partners" && organization?.type === "holding" && organization?.role === "super_admin" && (
+                <form className="invite-form status-action-form" onSubmit={(event) => void updatePartnerStatus(event)}>
+                  <div className="invite-form-heading"><div><span className="eyebrow">PARTNER LIFECYCLE</span><strong>Activate or suspend partner</strong><span>Suspended partners remain in the directory for review and reactivation. Their existing tenant data is retained.</span></div></div>
+                  <div className="invite-fields">
+                    <label>Partner ID<input value={partnerIdToUpdate} onChange={(event) => setPartnerIdToUpdate(event.target.value)} placeholder="Partner UUID" required /></label>
+                    <label>New status<select value={partnerActive ? "active" : "inactive"} onChange={(event) => setPartnerActive(event.target.value === "active")}><option value="active">Active</option><option value="inactive">Suspended</option></select></label>
+                    <button className="primary-button invite-submit" type="submit" disabled={partnerStatusBusy}>{partnerStatusBusy ? "Updating…" : "Update partner status"} <span>→</span></button>
+                  </div>
+                </form>
               )}
               {tab === "partners" && organization?.type === "holding" && organization?.role === "super_admin" && (
                 <form className="invite-form" onSubmit={(event) => void createPartner(event)}>
