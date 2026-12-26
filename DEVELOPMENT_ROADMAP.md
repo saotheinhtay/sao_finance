@@ -26,7 +26,15 @@ Target branch: develop
 - [x] Frontend MFA challenge, authenticator enrollment, recovery-code display, and account-security screen; Frontend CI run 52013965009 passed. Manual setup key/URI is supported; QR rendering remains future work.
 - [ ] WebAuthn/passkey support.
 
-## Phase 16 — Frontend MFA delivery\n- [x] Password login handles MFA challenge without storing tokens before second-factor verification.\n- [x] TOTP and recovery-code login UI.\n- [x] Authenticator enrollment, manual provisioning URI/setup key, recovery-code rotation, and MFA disable controls.\n- [ ] Add QR-code rendering and browser end-to-end coverage.\n- [ ] Decide and implement mandatory MFA policy for privileged finance roles.\n\n## Remaining production gates
+## Phase 16 — Frontend MFA delivery
+- [x] Password login handles MFA challenge without storing tokens before second-factor verification.
+- [x] TOTP and recovery-code login UI.
+- [x] Authenticator enrollment with QR code and manual provisioning URI/setup key.
+- [x] Playwright browser test for MFA challenge login and QR enrollment/confirmation.
+- [ ] Verify the new Playwright suite and frontend Docker build in CI.
+- [ ] Decide and implement mandatory MFA policy for privileged finance roles.
+
+## Remaining production gates
 - [ ] Independent security assessment and penetration testing.
 - [ ] Frontend E2E and role-specific operational workflows.
 - [ ] Email verification, password reset, and recovery communications.
