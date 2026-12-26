@@ -3,6 +3,18 @@ from typing import Protocol
 
 
 @dataclass(frozen=True)
+class ProviderCapabilities:
+    payment_acceptance: bool | None
+    transfers: bool | None
+    cash_in: bool | None
+    cash_out: bool | None
+    refunds: bool | None
+    settlement_reports: bool | None
+    live_enabled: bool
+    integration_status: str
+
+
+@dataclass(frozen=True)
 class PaymentRequest:
     intent_id: str
     amount_minor: int
@@ -20,6 +32,7 @@ class PaymentResult:
 
 class PaymentProviderAdapter(Protocol):
     provider_code: str
+    capabilities: ProviderCapabilities
 
     def create_payment(self, request: PaymentRequest) -> PaymentResult:
         ...
