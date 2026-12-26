@@ -144,7 +144,6 @@ The software foundation is implemented in stages, but SAO Finance is not approve
 - [x] Add source/image SBOM generation, container vulnerability scanning, and signed SBOM attestations.
 - [ ] Add signed container-image releases and image-digest build provenance.
 - [ ] Pin third-party GitHub Actions to reviewed full commit SHAs.
-- [ ] Pin third-party GitHub Actions to reviewed full commit SHAs.
 
 
 ## Phase 28 — SBOM generation and container vulnerability reports
@@ -158,3 +157,23 @@ The software foundation is implemented in stages, but SAO Finance is not approve
 - [ ] Publish images to GHCR and add signed image digests plus container-image build provenance.
 - [ ] Review CodeQL and Dependabot findings; pin third-party GitHub Actions to reviewed full commit SHAs.
 
+
+
+## Core platform delivery sequence
+
+The next delivery milestone prioritizes the operating platform in this order. MMPay and PromptPay integrations remain deferred and are excluded from this sequence.
+
+1. Partner and branch operations — partner lifecycle, branch lifecycle, operational assignments, audit history, and tenant-scoped controls.
+2. Member management — enrollment, member profiles, status lifecycle, duplicate prevention, and member-facing workflows.
+3. Merchant POS — merchant/terminal operations, cashier workflows, payment intent controls, and transaction visibility using the local mock provider only.
+4. Double-entry accounting — chart of accounts, posting rules, immutable journal entries, reversals, and trial-balance integrity.
+5. Subscriptions and commissions — versioned commercial terms, effective dates, accruals, approvals, and partner statements.
+6. Settlement and reconciliation — batch lifecycle, exception handling, approval separation, and ledger-linked reconciliation.
+7. Security and production readiness — operational controls, independent security review, deployment evidence, backup/restore drills, observability, and pilot acceptance.
+
+## Phase 29 — Partner and branch lifecycle operations
+- [x] Add partner-admin branch activation/deactivation endpoint with row locking and audit events.
+- [x] Make branch directory include inactive branches so administrators can reactivate them.
+- [x] Add tests for branch deactivation audit, idempotent repeated state changes, and cross-partner branch isolation.
+- [ ] Add frontend branch lifecycle controls and role-specific browser tests.
+- [ ] Extend partner lifecycle controls and operational branch assignment review.
