@@ -18,6 +18,8 @@ export class ApiClient {
     this.refreshToken = tokens?.refresh_token ?? null;
   }
 
+  getRefreshToken() { return this.refreshToken; }
+
   clearTokens() {
     this.setTokens(null);
   }
