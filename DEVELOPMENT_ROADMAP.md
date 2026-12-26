@@ -28,9 +28,9 @@
 - Remaining: ledger posting integration with verified provider settlement, account balance projections, financial property-based and end-to-end tests, period close, and reconciliation.
 
 ## Phase 5 — Provider integrations
-- Provider adapter interfaces and sandbox contract tests.
-- MMPay and PromptPay integration only after provider onboarding and technical documentation are confirmed.
-- Signed webhooks, status inquiry, refunds and payouts only where supported.
+- [x] Provider adapter protocol, local mock adapter, payment-attempt persistence, and provider registry.
+- [x] HMAC-SHA256 signed webhook verification, timestamp tolerance, event replay protection, and separate payment-success versus settlement states.
+- Remaining: implement MMPay and PromptPay provider-specific request/signature/status adapters after official onboarding documents and credentials are supplied; provider status inquiry, refunds and payouts only where supported.
 
 ## Phase 6 — Commercial engine
 - Partner agreements and versioned commission rules.
