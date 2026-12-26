@@ -174,3 +174,50 @@ test("password recovery requests a generic email response and completes a one-ti
   expect(calls).toContain("POST /auth/password-reset/request");
   expect(calls).toContain("POST /auth/password-reset/confirm");
 });
+
+
+test("email verification blocks unverified login and activates account through one-time link", async ({ page }) => {
+  const calls: string[] = [];
+  await page.route("**/api/v1/**", async (route) => {
+    const request = route.request();
+    const path = new URL(request.url()).pathname.replace("/api/v1", "");
+    calls.push(request.method() + " " + path);
+    if (request.method() === "POST" && path === "/auth/login") {
+      return route.fulfill({ status: 403, json: {
+        detail: { code: "email_verification_required", message: "Verify your email address before signing in." },
+      } });
+    }
+    if (request.method() === "POST" && path === "/auth/email-verification/request") {
+      return route.fulfill({ status: 202, json: {
+        message: "If the account exists and needs verification, instructions will be sent.",
+      } });
+    }
+    if (request.method() === "POST" && path === "/auth/email-verification/confirm") {
+      const body = request.postDataJSON() as { token: string };
+      expect(body.token).toBe("test-email-verification-token");
+      return route.fulfill({ json: { message: "Email address verified. You can now sign in." } });
+    }
+    return route.fulfill({ json: { detail: "Unexpected request" }, status: 404 });
+  });
+
+  await page.goto("/");
+  await page.getByLabel("Email address").fill("member@example.com");
+  await page.getByLabel("Password").fill("Strong-Password-2026!");
+  await page.getByRole("button", { name: /sign in/i }).click();
+  await expect(page.getByText(/Verify your email address before signing in/)).toBeVisible();
+
+  await page.getByRole("button", { name: "Resend email verification" }).click();
+  await expect(page.getByRole("heading", { name: "Verify your email" })).toBeVisible();
+  await page.getByLabel("Email address").fill("member@example.com");
+  await page.getByRole("button", { name: "Send verification link" }).click();
+  await expect(page.getByText("If the account exists and needs verification, instructions will be sent.")).toBeVisible();
+
+  await page.goto("/?verify_email_token=test-email-verification-token");
+  await expect(page.getByRole("heading", { name: "Activate your account" })).toBeVisible();
+  await page.getByRole("button", { name: "Verify email address" }).click();
+  await expect(page.getByText("Email address verified. You can now sign in.")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Sign in to SAO Finance" })).toBeVisible();
+
+  expect(calls).toContain("POST /auth/email-verification/request");
+  expect(calls).toContain("POST /auth/email-verification/confirm");
+});
