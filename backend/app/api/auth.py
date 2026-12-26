@@ -527,7 +527,7 @@ def login_mfa(payload: MFALoginInput, request: Request, db: Session = Depends(ge
     user.failed_login_attempts = 0
     user.locked_until = None
     user.last_login_at = datetime.now(timezone.utc)
-    tokens = _issue_tokens(user, db)
+    tokens = _issue_tokens(user, db, request)
     db.add(AuditEvent(actor_user_id=user.id, action=f"auth.login.mfa.{factor}", resource_type="user", resource_id=str(user.id)))
     db.commit()
     return tokens
@@ -588,7 +588,7 @@ def mfa_required_confirm(payload: MFAEnrollmentConfirmInput, request: Request, d
     user.mfa_last_totp_counter = counter
     user.last_login_at = now
     recovery_codes = _store_recovery_codes(db, user)
-    tokens = _issue_tokens(user, db)
+    tokens = _issue_tokens(user, db, request)
     db.add(AuditEvent(actor_user_id=user.id, action="auth.mfa.required_enrollment_confirmed", resource_type="user", resource_id=str(user.id)))
     db.commit()
     # Recovery codes are intentionally returned once with the first authenticated session.
@@ -693,7 +693,7 @@ def refresh(payload: RefreshInput, request: Request, db: Session = Depends(get_d
         db.commit()
         raise HTTPException(status_code=401, detail="Privileged accounts must complete MFA enrollment before refreshing sessions")
     session.revoked_at = now
-    tokens = _issue_tokens(user, db)
+    tokens = _issue_tokens(user, db, request)
     db.add(AuditEvent(actor_user_id=user.id, action="auth.refresh", resource_type="refresh_session", resource_id=str(session.id)))
     db.commit()
     return tokens
