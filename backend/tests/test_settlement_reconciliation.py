@@ -1,6 +1,6 @@
 """PostgreSQL integration test for settlement match and dual-control approval."""
 from datetime import datetime, timedelta, timezone
-from uuid import uuid4
+from uuid import UUID, uuid4
 from fastapi.testclient import TestClient
 from app.db.session import SessionLocal
 from app.main import app
@@ -89,6 +89,6 @@ def test_settlement_import_match_and_separate_approver():
 
     with SessionLocal() as db:
         attempt = db.get(PaymentAttempt, attempt_id)
-        batch = db.get(SettlementBatch, uuid.UUID(batch_id))
+        batch = db.get(SettlementBatch, UUID(batch_id))
         assert attempt.status == ProviderAttemptStatus.SETTLED
         assert batch.status == SettlementBatchStatus.APPROVED
