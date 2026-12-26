@@ -17,6 +17,8 @@ on:
       - "Dockerfile.backend"
       - "Dockerfile.frontend"
       - ".github/workflows/supply-chain.yml"
+  release:
+    types: [published]
   schedule:
     - cron: "41 4 * * 2"
 
@@ -26,13 +28,21 @@ permissions:
 jobs:
   build-scan-sbom:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+      artifact-metadata: write
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+
       - name: Build backend image
         run: docker build -f Dockerfile.backend -t sao-finance-api:security-scan .
+
       - name: Build frontend image
         run: docker build -f Dockerfile.frontend --build-arg VITE_API_BASE_URL=https://example.invalid/api/v1 -t sao-finance-frontend:security-scan .
+
       - name: Scan backend image for high and critical vulnerabilities
         uses: aquasecurity/trivy-action@v0.36.0
         with:
@@ -43,6 +53,7 @@ jobs:
           severity: HIGH,CRITICAL
           ignore-unfixed: true
           exit-code: "0"
+
       - name: Scan frontend image for high and critical vulnerabilities
         uses: aquasecurity/trivy-action@v0.36.0
         with:
@@ -53,6 +64,7 @@ jobs:
           severity: HIGH,CRITICAL
           ignore-unfixed: true
           exit-code: "0"
+
       - name: Generate source SBOM
         uses: anchore/sbom-action@v0
         with:
@@ -60,7 +72,44 @@ jobs:
           format: cyclonedx-json
           output-file: sao-finance-source.cdx.json
           upload-artifact: false
-      - name: Upload security reports and SBOM
+
+      - name: Generate backend image SBOM
+        uses: anchore/sbom-action@v0
+        with:
+          image: sao-finance-api:security-scan
+          format: cyclonedx-json
+          output-file: sao-finance-backend-image.cdx.json
+          upload-artifact: false
+
+      - name: Generate frontend image SBOM
+        uses: anchore/sbom-action@v0
+        with:
+          image: sao-finance-frontend:security-scan
+          format: cyclonedx-json
+          output-file: sao-finance-frontend-image.cdx.json
+          upload-artifact: false
+
+      - name: Attest backend image SBOM
+        uses: actions/attest@v4
+        with:
+          sbom-path: sao-finance-backend-image.cdx.json
+
+      - name: Attest frontend image SBOM
+        uses: actions/attest@v4
+        with:
+          sbom-path: sao-finance-frontend-image.cdx.json
+
+      - name: Attest source SBOM
+        uses: actions/attest@v4
+        with:
+          sbom-path: sao-finance-source.cdx.json
+
+      - name: Attest SBOM build provenance
+        uses: actions/attest@v4
+        with:
+          subject-path: "*.cdx.json"
+
+      - name: Upload security reports and SBOMs
         if: always()
         uses: actions/upload-artifact@v4
         with:
@@ -69,5 +118,23 @@ jobs:
             trivy-backend.json
             trivy-frontend.json
             sao-finance-source.cdx.json
+            sao-finance-backend-image.cdx.json
+            sao-finance-frontend-image.cdx.json
           if-no-files-found: warn
           retention-days: 30
+
+      - name: Enforce release vulnerability gate
+        if: github.event_name == 'release' && success()
+        shell: bash
+        run: |
+          set -euo pipefail
+          for report in trivy-backend.json trivy-frontend.json; do
+            test -s "$report" || { echo "::error::Missing Trivy report: $report"; exit 1; }
+            jq empty "$report"
+            count="$(jq '[.Results[]?.Vulnerabilities[]?] | length' "$report")"
+            echo "$report: $count HIGH/CRITICAL vulnerabilities"
+            if [ "$count" -gt 0 ]; then
+              echo "::error::Release blocked: $report contains HIGH/CRITICAL vulnerabilities."
+              exit 1
+            fi
+          done
