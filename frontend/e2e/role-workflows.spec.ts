@@ -1,4 +1,5 @@
-import { expect, Page, test } from "@playwright/test";
+import { expect, test } from "@playwright/test";
+import type { Page } from "@playwright/test";
 
 async function signInAsPrivilegedRole(page: Page, role: "partner_admin" | "cashier") {
   await page.route("**/api/v1/**", async (route) => {
