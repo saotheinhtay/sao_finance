@@ -13,6 +13,7 @@ from app.api.deps import get_current_user
 from app.core.security import create_access_token, hash_password, hash_refresh_token, verify_password
 from app.core.config import settings
 from app.db.session import get_db
+from app.core.tenant import set_user_context
 from app.models.identity import AuditEvent, RefreshSession, User
 
 router = APIRouter(prefix="/auth", tags=["authentication"])
@@ -62,6 +63,7 @@ def register(payload: RegisterInput, db: Session = Depends(get_db)):
     user = User(email=email, full_name=payload.full_name.strip(), password_hash=hash_password(payload.password))
     db.add(user)
     db.flush()
+    set_user_context(db, user.id)
     db.add(AuditEvent(actor_user_id=user.id, action="auth.register", resource_type="user", resource_id=str(user.id)))
     tokens = _issue_tokens(user, db)
     db.commit()
@@ -92,6 +94,7 @@ def login(payload: LoginInput, request: Request, db: Session = Depends(get_db)):
     user.failed_login_attempts = 0
     user.locked_until = None
     user.last_login_at = now
+    set_user_context(db, user.id)
     tokens = _issue_tokens(user, db)
     db.add(AuditEvent(actor_user_id=user.id, action="auth.login", resource_type="user", resource_id=str(user.id)))
     db.commit()
@@ -107,6 +110,8 @@ def refresh(payload: RefreshInput, db: Session = Depends(get_db)):
     user = db.get(User, session.user_id)
     if not user or not user.is_active:
         raise HTTPException(status_code=401, detail="User is unavailable")
+    # The token hash matched a live, unrevoked session; use its owner as trusted identity.
+    set_user_context(db, user.id)
     session.revoked_at = now
     tokens = _issue_tokens(user, db)
     db.add(AuditEvent(actor_user_id=user.id, action="auth.refresh", resource_type="refresh_session", resource_id=str(session.id)))
