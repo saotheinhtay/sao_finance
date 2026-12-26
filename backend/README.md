@@ -26,7 +26,9 @@ uvicorn app.main:app --reload
 ```
 
 - Health: http://localhost:8000/health
-- Readiness (requires reachable PostgreSQL): http://localhost:8000/health/ready
+- Readiness (requires reachable PostgreSQL and Redis): http://localhost:8000/health/ready
+- Liveness: http://localhost:8000/health/live
+- Prometheus metrics: `/metrics` (disabled by default; enable only behind a trusted network and set `METRICS_TOKEN`)
 - OpenAPI: http://localhost:8000/docs
 
 ## Docker development
