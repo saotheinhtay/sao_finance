@@ -60,6 +60,17 @@ Target branch: develop
 - [ ] Verify backend PostgreSQL migrations/tests and backend Docker build in CI.
 - [ ] Verify frontend TypeScript build, Playwright E2E, and frontend Docker build in CI.
 
+## Phase 19 — Session and device management
+- [x] Bind newly issued access tokens to persisted refresh-session IDs.
+- [x] Capture user-agent, client IP, creation, expiry, and activity metadata for device sessions.
+- [x] Add user-scoped session inventory and single-session revocation APIs.
+- [x] Add revoke-other-sessions endpoint that preserves the current session.
+- [x] Enforce session revocation on authenticated requests so revoked session access tokens fail immediately.
+- [x] Add account-security UI for device review, per-session revocation, and sign-out-other-devices.
+- [x] Add backend and browser E2E coverage for session inventory and revocation.
+- [ ] Verify backend PostgreSQL migrations/tests and backend Docker build in CI.
+- [ ] Verify frontend TypeScript build, Playwright E2E, and frontend Docker build in CI.
+
 ## Remaining production gates
 - [ ] Independent security assessment and penetration testing.
 - [ ] Frontend E2E and role-specific operational workflows.
