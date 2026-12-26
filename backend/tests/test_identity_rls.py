@@ -2,7 +2,9 @@
 from datetime import datetime, timedelta, timezone
 from uuid import uuid4
 
+import pytest
 from sqlalchemy import select, text
+from sqlalchemy.exc import DBAPIError
 
 from app.core.tenant import set_tenant_context, set_user_context, set_refresh_token_context
 from app.core.security import hash_refresh_token
@@ -42,7 +44,9 @@ def test_membership_rls_allows_self_discovery_and_selected_tenant_admin_view():
         set_tenant_context(db, org_b.id)
         own_b = Membership(user_id=actor.id, organization_id=org_b.id,
                            role=MembershipRole.MEMBER)
-        db.add(own_b)
+        colleague_b = Membership(user_id=colleague.id, organization_id=org_b.id,
+                                 role=MembershipRole.MEMBER)
+        db.add_all([own_b, colleague_b])
         db.commit()
 
         set_user_context(db, actor.id)
@@ -95,3 +99,9 @@ def test_refresh_session_rls_limits_pre_auth_lookup_to_presented_hash():
 
         db.execute(text("SELECT set_config('app.current_refresh_token_hash', '', false)"))
         assert db.scalars(select(RefreshSession)).all() == []
+
+        set_user_context(db, user_a.id)
+        owned = db.scalars(select(RefreshSession)).all()
+        assert [row.id for row in owned] == [session_a.id]
+        db.execute(text("SELECT set_config('app.current_user_id', '', false)"))
+        db.commit()
