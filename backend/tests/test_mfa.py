@@ -21,7 +21,7 @@ def mfa_key(monkeypatch):
 
 def _new_user():
     suffix = uuid4().hex[:12]
-    email = f"mfa-{suffix}@example.test"
+    email = f"mfa-{suffix}@example.com"
     with SessionLocal() as db:
         user = User(email=email, full_name="MFA Test", password_hash=hash_password("Strong-MFA-Test-Password!"))
         db.add(user)
