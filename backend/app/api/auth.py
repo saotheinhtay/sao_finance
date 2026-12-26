@@ -1,11 +1,14 @@
 """Initial email/password authentication endpoints."""
 import secrets
+import hashlib
 from datetime import datetime, timedelta, timezone
 from uuid import UUID
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from pydantic import BaseModel, EmailStr, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
+from redis import Redis
+from redis.exceptions import RedisError
 from app.api.deps import get_current_user
 from app.core.security import create_access_token, hash_password, hash_refresh_token, verify_password
 from app.core.config import settings
@@ -13,6 +16,20 @@ from app.db.session import get_db
 from app.models.identity import AuditEvent, RefreshSession, User
 
 router = APIRouter(prefix="/auth", tags=["authentication"])
+redis_client = Redis.from_url(settings.redis_url, decode_responses=True, socket_timeout=2, socket_connect_timeout=2)
+
+
+def _enforce_login_rate_limit(request: Request) -> None:
+    client_ip = request.client.host if request.client else "unknown"
+    key = "sao:auth:login:" + hashlib.sha256(client_ip.encode("utf-8")).hexdigest()
+    try:
+        attempts = redis_client.incr(key)
+        if attempts == 1:
+            redis_client.expire(key, 60)
+    except RedisError as exc:
+        raise HTTPException(status_code=503, detail="Authentication rate limiter is unavailable") from exc
+    if attempts > settings.login_rate_limit_per_minute:
+        raise HTTPException(status_code=429, detail="Too many login attempts. Try again shortly.")
 
 class RegisterInput(BaseModel):
     email: EmailStr
@@ -51,10 +68,30 @@ def register(payload: RegisterInput, db: Session = Depends(get_db)):
     return tokens
 
 @router.post("/login", response_model=TokenOutput)
-def login(payload: LoginInput, db: Session = Depends(get_db)):
+def login(payload: LoginInput, request: Request, db: Session = Depends(get_db)):
+    _enforce_login_rate_limit(request)
     user = db.scalar(select(User).where(User.email == payload.email.lower()))
-    if not user or not user.is_active or not verify_password(payload.password, user.password_hash):
+    now = datetime.now(timezone.utc)
+    if not user or not user.is_active:
         raise HTTPException(status_code=401, detail="Invalid email or password")
+    if user.locked_until and user.locked_until > now:
+        db.add(AuditEvent(actor_user_id=user.id, action="auth.login.locked", resource_type="user", resource_id=str(user.id)))
+        db.commit()
+        raise HTTPException(status_code=401, detail="Invalid email or password")
+    if user.locked_until and user.locked_until <= now:
+        user.locked_until = None
+        user.failed_login_attempts = 0
+    if not verify_password(payload.password, user.password_hash):
+        user.failed_login_attempts += 1
+        if user.failed_login_attempts >= settings.login_lockout_attempts:
+            user.failed_login_attempts = 0
+            user.locked_until = now + timedelta(minutes=settings.login_lockout_minutes)
+        db.add(AuditEvent(actor_user_id=user.id, action="auth.login.failed", resource_type="user", resource_id=str(user.id)))
+        db.commit()
+        raise HTTPException(status_code=401, detail="Invalid email or password")
+    user.failed_login_attempts = 0
+    user.locked_until = None
+    user.last_login_at = now
     tokens = _issue_tokens(user, db)
     db.add(AuditEvent(actor_user_id=user.id, action="auth.login", resource_type="user", resource_id=str(user.id)))
     db.commit()
