@@ -129,3 +129,56 @@ def test_settlement_import_match_and_separate_approver():
         ))
         assert earned is not None
         assert earned.points_delta == 50000
+
+
+def test_concurrent_settlement_approval_posts_once():
+    """Concurrent approvers serialize on the batch and create one journal."""
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Barrier
+
+    org_id, importer_id, approver_id, attempt_id, provider_ref, cash_id, payable_id = setup_settlement_case()
+    importer_token = create_access_token(importer_id)
+    approver_token = create_access_token(approver_id)
+    statement_ref = f"concurrent-statement-{uuid4().hex}"
+    imported = client.post(
+        f"/api/v1/organizations/{org_id}/settlements/batches",
+        json={
+            "provider": "mock",
+            "statement_reference": statement_ref,
+            "currency": "MMK",
+            "statement_date": datetime.now(timezone.utc).isoformat(),
+            "lines": [{"provider_reference": provider_ref, "amount_minor": 50000}],
+        },
+        headers={"Authorization": f"Bearer {importer_token}"},
+    )
+    assert imported.status_code == 201
+    batch_id = imported.json()["id"]
+    payload = {"cash_account_id": str(cash_id), "merchant_payable_account_id": str(payable_id)}
+    barrier = Barrier(2)
+
+    def approve():
+        barrier.wait(timeout=10)
+        return client.post(
+            f"/api/v1/organizations/{org_id}/settlements/batches/{batch_id}/approve",
+            json=payload,
+            headers={"Authorization": f"Bearer {approver_token}"},
+        )
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        responses = list(pool.map(lambda _: approve(), range(2)))
+
+    assert all(response.status_code == 200 for response in responses)
+    assert all(response.json()["status"] == "approved" for response in responses)
+    with SessionLocal() as db:
+        set_tenant_context(db, org_id)
+        batch = db.get(SettlementBatch, UUID(batch_id))
+        assert batch.status == SettlementBatchStatus.APPROVED
+        assert batch.journal_entry_id is not None
+        journals = db.query(JournalEntry).filter(
+            JournalEntry.organization_id == org_id,
+            JournalEntry.reference_type == "settlement_batch",
+            JournalEntry.reference_id == batch_id,
+        ).all()
+        assert len(journals) == 1
+        attempt = db.get(PaymentAttempt, attempt_id)
+        assert attempt.status == ProviderAttemptStatus.SETTLED
