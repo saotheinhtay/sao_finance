@@ -11,8 +11,9 @@ redis_client = Redis.from_url(settings.redis_url, decode_responses=True, socket_
 
 
 @router.get("/health")
+@router.get("/health/live")
 async def health() -> dict[str, str]:
-    return {"status": "ok"}
+    return {"status": "ok", "service": "api"}
 
 
 @router.get("/health/ready")
