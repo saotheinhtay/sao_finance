@@ -1,0 +1,112 @@
+"""Signed provider webhook integration tests."""
+import hashlib
+import hmac
+import json
+import time
+from uuid import uuid4
+from fastapi.testclient import TestClient
+from app.core.config import settings
+from app.db.session import SessionLocal
+from app.main import app
+from app.models.identity import Organization, OrganizationType, User, Branch
+from app.models.merchant import Merchant, MerchantStatus
+from app.models.payment_intent import PaymentIntent, PaymentIntentStatus
+from app.models.provider import PaymentAttempt, ProviderAttemptStatus, ProviderCode
+from app.models.ledger import JournalEntry
+
+client = TestClient(app)
+
+
+def create_pending_attempt():
+    suffix = uuid4().hex[:10]
+    with SessionLocal() as db:
+        org = Organization(organization_type=OrganizationType.PARTNER,
+                           name="Webhook Test Partner", code=f"WEB-{suffix.upper()}")
+        user = User(email=f"webhook-{suffix}@example.test", full_name="Webhook Test",
+                    password_hash="not-used")
+        db.add_all([org, user])
+        db.flush()
+        branch = Branch(organization_id=org.id, name="Test Branch", code="MAIN")
+        db.add(branch)
+        db.flush()
+        merchant = Merchant(organization_id=org.id, branch_id=branch.id,
+                            merchant_code="TEST-MERCHANT", display_name="Test Merchant",
+                            status=MerchantStatus.ACTIVE)
+        db.add(merchant)
+        db.flush()
+        from datetime import datetime, timedelta, timezone
+        intent = PaymentIntent(
+            organization_id=org.id, branch_id=branch.id, merchant_id=merchant.id,
+            created_by_user_id=user.id, idempotency_key=f"intent-{suffix}",
+            amount_minor=1200, currency="MMK", status=PaymentIntentStatus.SUBMITTED,
+            expires_at=datetime.now(timezone.utc) + timedelta(minutes=10),
+        )
+        db.add(intent)
+        db.flush()
+        reference = f"mock-ref-{suffix}"
+        attempt = PaymentAttempt(
+            organization_id=org.id, payment_intent_id=intent.id,
+            provider=ProviderCode.MOCK, provider_reference=reference,
+            attempt_number=1, idempotency_key=f"attempt-{suffix}",
+            status=ProviderAttemptStatus.PENDING,
+        )
+        db.add(attempt)
+        db.commit()
+        return intent.id, attempt.id, reference
+
+
+def sign(body: bytes, timestamp: str, secret: str) -> str:
+    message = timestamp.encode("ascii") + b"." + body
+    return hmac.new(secret.encode(), message, hashlib.sha256).hexdigest()
+
+
+def test_signed_webhook_is_idempotent_and_does_not_post_ledger(monkeypatch):
+    secret = "integration-test-webhook-secret"
+    monkeypatch.setattr(settings, "mock_webhook_secret", secret)
+    intent_id, attempt_id, reference = create_pending_attempt()
+    body = json.dumps({
+        "event_id": f"evt-{uuid4().hex}",
+        "provider_reference": reference,
+        "status": "succeeded",
+    }, separators=(",", ":")).encode()
+    timestamp = str(int(time.time()))
+    headers = {
+        "X-Provider-Timestamp": timestamp,
+        "X-Provider-Signature": sign(body, timestamp, secret),
+        "Content-Type": "application/json",
+    }
+
+    first = client.post("/api/v1/webhooks/providers/mock", content=body, headers=headers)
+    assert first.status_code == 200
+    assert first.json()["payment_status"] == "succeeded"
+    replay = client.post("/api/v1/webhooks/providers/mock", content=body, headers=headers)
+    assert replay.status_code == 200
+    assert replay.json()["duplicate"] is True
+
+    with SessionLocal() as db:
+        attempt = db.get(PaymentAttempt, attempt_id)
+        intent = db.get(PaymentIntent, intent_id)
+        assert attempt.status == ProviderAttemptStatus.SUCCEEDED
+        assert intent.status == PaymentIntentStatus.SUCCEEDED
+        # Provider payment success is not settlement and must not create a journal.
+        assert db.query(JournalEntry).count() == 0
+
+
+def test_webhook_rejects_invalid_signature(monkeypatch):
+    monkeypatch.setattr(settings, "mock_webhook_secret", "correct-secret")
+    body = json.dumps({
+        "event_id": f"evt-{uuid4().hex}",
+        "provider_reference": "not-used",
+        "status": "succeeded",
+    }).encode()
+    timestamp = str(int(time.time()))
+    response = client.post(
+        "/api/v1/webhooks/providers/mock",
+        content=body,
+        headers={
+            "X-Provider-Timestamp": timestamp,
+            "X-Provider-Signature": "0" * 64,
+            "Content-Type": "application/json",
+        },
+    )
+    assert response.status_code == 401
