@@ -11,8 +11,11 @@ from app.db.session import get_db
 from app.models.identity import AuditEvent, MembershipRole, Organization, OrganizationType, User
 from app.models.payment_intent import PaymentIntent
 from app.models.provider import PaymentAttempt, ProviderAttemptStatus, ProviderCode
+from app.models.ledger import LedgerAccount, LedgerAccountType
+from app.schemas.ledger import JournalEntryCreate, JournalLineCreate
+from app.services.ledger import post_journal_entry
 from app.models.settlement import SettlementBatch, SettlementBatchStatus, SettlementLine, SettlementLineStatus
-from app.schemas.settlement import SettlementBatchCreate
+from app.schemas.settlement import SettlementApproval, SettlementBatchCreate
 
 router = APIRouter(prefix="/organizations", tags=["settlements"])
 IMPORT_ROLES = {MembershipRole.SUPER_ADMIN, MembershipRole.FINANCE_DIRECTOR}
@@ -38,6 +41,7 @@ def _batch_response(db: Session, batch: SettlementBatch) -> dict:
         "total_amount_minor": batch.total_amount_minor, "status": batch.status.value,
         "imported_by_user_id": str(batch.imported_by_user_id),
         "approved_by_user_id": str(batch.approved_by_user_id) if batch.approved_by_user_id else None,
+        "journal_entry_id": str(batch.journal_entry_id) if batch.journal_entry_id else None,
         "lines": [{
             "provider_reference": line.provider_reference,
             "payment_attempt_id": str(line.payment_attempt_id) if line.payment_attempt_id else None,
@@ -122,6 +126,7 @@ def list_settlement_batches(organization_id: UUID,
 
 @router.post("/{organization_id}/settlements/batches/{batch_id}/approve")
 def approve_settlement_batch(organization_id: UUID, batch_id: UUID,
+                             payload: SettlementApproval,
                              db: Session = Depends(get_db),
                              user: User = Depends(get_current_user)):
     _require_finance_role(db, user, organization_id, APPROVAL_ROLES)
@@ -131,6 +136,8 @@ def approve_settlement_batch(organization_id: UUID, batch_id: UUID,
     ).with_for_update())
     if not batch:
         raise HTTPException(status_code=404, detail="Settlement batch not found")
+    if batch.status == SettlementBatchStatus.APPROVED:
+        return _batch_response(db, batch)
     if batch.imported_by_user_id == user.id:
         raise HTTPException(status_code=403, detail="Settlement importer cannot approve the same batch")
     if batch.status != SettlementBatchStatus.MATCHED:
@@ -140,6 +147,39 @@ def approve_settlement_batch(organization_id: UUID, batch_id: UUID,
     ).with_for_update()).all()
     if not lines or any(line.status != SettlementLineStatus.MATCHED or not line.payment_attempt_id for line in lines):
         raise HTTPException(status_code=409, detail="Every settlement line must be matched")
+    if payload.cash_account_id == payload.merchant_payable_account_id:
+        raise HTTPException(status_code=422, detail="Cash and merchant payable accounts must be different")
+    accounts = db.scalars(select(LedgerAccount).where(
+        LedgerAccount.organization_id == organization_id,
+        LedgerAccount.id.in_([payload.cash_account_id, payload.merchant_payable_account_id]),
+        LedgerAccount.is_active.is_(True),
+    )).all()
+    account_map = {account.id: account for account in accounts}
+    if len(account_map) != 2:
+        raise HTTPException(status_code=422, detail="Settlement ledger accounts must be active and belong to this partner")
+    cash_account = account_map[payload.cash_account_id]
+    payable_account = account_map[payload.merchant_payable_account_id]
+    if cash_account.currency != batch.currency or payable_account.currency != batch.currency:
+        raise HTTPException(status_code=422, detail="Settlement ledger accounts must use the statement currency")
+    if cash_account.account_type != LedgerAccountType.ASSET or payable_account.account_type != LedgerAccountType.LIABILITY:
+        raise HTTPException(status_code=422, detail="Select an asset cash account and a liability merchant-payable account")
+
+    journal = post_journal_entry(
+        db, organization_id, user,
+        JournalEntryCreate(
+            currency=batch.currency,
+            idempotency_key="settlement-batch-" + str(batch.id),
+            description="Settled provider batch " + batch.statement_reference,
+            reference_type="settlement_batch",
+            reference_id=str(batch.id),
+            lines=[
+                JournalLineCreate(account_id=cash_account.id, debit_minor=batch.total_amount_minor),
+                JournalLineCreate(account_id=payable_account.id, credit_minor=batch.total_amount_minor),
+            ],
+        ),
+        commit=False,
+    )
+    batch.journal_entry_id = UUID(journal["id"])
     for line in lines:
         attempt = db.scalar(select(PaymentAttempt).where(
             PaymentAttempt.id == line.payment_attempt_id,
