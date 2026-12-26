@@ -10,6 +10,7 @@ from app.api.organizations import require_branch_role
 from app.db.session import get_db
 from app.models.identity import AuditEvent, MembershipRole, User
 from app.models.merchant import Merchant, MerchantStatus
+from app.models.member import Member, MemberStatus
 from app.models.payment_intent import PaymentIntent, PaymentIntentStatus
 from app.schemas.payment_intent import PaymentIntentCreate
 
@@ -48,6 +49,15 @@ def create_payment_intent(organization_id: UUID, branch_id: UUID,
     ))
     if not merchant:
         raise HTTPException(status_code=404, detail="Active merchant not found in this branch")
+    member = None
+    if payload.member_id is not None:
+        member = db.scalar(select(Member).where(
+            Member.id == payload.member_id,
+            Member.organization_id == organization_id,
+            Member.status == MemberStatus.ACTIVE,
+        ))
+        if not member:
+            raise HTTPException(status_code=404, detail="Active member not found in this partner")
 
     existing = db.scalar(select(PaymentIntent).where(
         PaymentIntent.organization_id == organization_id,
@@ -60,6 +70,7 @@ def create_payment_intent(organization_id: UUID, branch_id: UUID,
             and existing.amount_minor == payload.amount_minor
             and existing.currency == payload.currency
             and existing.created_by_user_id == user.id
+            and existing.member_id == payload.member_id
         )
         if not same_request:
             raise HTTPException(status_code=409, detail="Idempotency key was already used for a different request")
@@ -70,6 +81,7 @@ def create_payment_intent(organization_id: UUID, branch_id: UUID,
         organization_id=organization_id,
         branch_id=branch_id,
         merchant_id=merchant.id,
+        member_id=member.id if member else None,
         created_by_user_id=user.id,
         idempotency_key=payload.idempotency_key,
         amount_minor=payload.amount_minor,
