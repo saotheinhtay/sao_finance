@@ -109,3 +109,11 @@ The software foundation is implemented in stages, but SAO Finance is not approve
 - [x] TypeScript/Vite build, Playwright browser tests, and frontend Docker build passed (run 52024244543: https://github.com/saotheinhtay/sao_finance/actions/runs/52024244543).
 - [ ] Add staging-backed browser tests with seeded PostgreSQL/Redis tenants and provider sandbox credentials.
 
+
+## Phase 25 — Provider adapter contracts and webhook hardening
+- [x] Bind provider-attempt idempotency keys to the original payment intent and reject cross-intent reuse.
+- [x] Cover webhook duplicate replay, event-ID payload mutation, terminal-state conflicts, stale timestamps, and oversized payloads.
+- [x] Add mock adapter contract tests and verify MMPay/PromptPay remain disabled until formally onboarded.
+- [ ] Verify backend CI with the provider hardening tests.
+- [ ] Obtain official provider API specifications, sandbox credentials, and certification before live integration.
+
