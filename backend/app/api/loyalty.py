@@ -207,6 +207,7 @@ def redeem_reward(organization_id: UUID, payload: RewardRedeemCreate,
             expires_at=datetime.now(timezone.utc) + timedelta(days=30),
         )
         db.add(redemption)
+        db.flush()
         db.add(AuditEvent(actor_user_id=user.id, organization_id=organization_id,
                           action="loyalty.reward.redeem", resource_type="reward_redemption",
                           resource_id=str(redemption.id)))
