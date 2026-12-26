@@ -79,6 +79,14 @@ Target branch: develop
 - [x] Verify backend Python compilation, PostgreSQL migrations/tests, and backend Docker build in CI; run 52020849112 succeeded.
 - [x] Verify frontend TypeScript/Vite build, Playwright E2E, and frontend Docker build in CI; run 52020782772 succeeded.
 
+## Phase 21 — Production monitoring and observability
+- [x] Add structured JSON request logs with correlation IDs, route templates, response status, and latency; exclude query strings, request bodies, and credentials.
+- [x] Add low-cardinality Prometheus request counters and latency histograms.
+- [x] Add an opt-in, bearer-token-protected `/metrics` endpoint; disabled by default.
+- [x] Add liveness alias and preserve database/Redis readiness checks.
+- [ ] Verify backend PostgreSQL tests/migrations and backend Docker build in CI.
+- [ ] Verify frontend CI (no frontend changes expected).
+
 ## Remaining production gates
 - [ ] Independent security assessment and penetration testing.
 - [ ] Frontend E2E and role-specific operational workflows.
