@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 from app.api.deps import get_current_user
 from app.api.organizations import require_branch_role, require_org_role
 from app.db.session import get_db
+from app.core.tenant import set_tenant_context
 from app.models.identity import AuditEvent, MembershipRole, User
 from app.models.member import Member, MemberStatus
 from app.models.payment_intent import PaymentIntent, PaymentIntentStatus
@@ -124,6 +125,7 @@ def list_loyalty_programs(organization_id: UUID, db: Session = Depends(get_db),
 @router.get("/{organization_id}/loyalty/me")
 def my_loyalty(organization_id: UUID, db: Session = Depends(get_db),
                user: User = Depends(get_current_user)):
+    set_tenant_context(db, organization_id)
     member = db.scalar(select(Member).where(
         Member.organization_id == organization_id,
         Member.user_id == user.id,
@@ -163,6 +165,7 @@ def my_loyalty(organization_id: UUID, db: Session = Depends(get_db),
 @router.post("/{organization_id}/loyalty/redemptions", status_code=status.HTTP_201_CREATED)
 def redeem_reward(organization_id: UUID, payload: RewardRedeemCreate,
                   db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    set_tenant_context(db, organization_id)
     member = db.scalar(select(Member).where(
         Member.organization_id == organization_id,
         Member.user_id == user.id,
