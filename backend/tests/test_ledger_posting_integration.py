@@ -5,6 +5,7 @@ from fastapi import HTTPException
 from sqlalchemy import select
 from sqlalchemy.exc import DBAPIError
 from app.db.session import SessionLocal
+from app.core.tenant import set_tenant_context
 from app.models.identity import Organization, OrganizationType, User
 from app.models.ledger import LedgerAccount, LedgerAccountType, JournalEntry, JournalLine
 from app.schemas.ledger import JournalEntryCreate, JournalLineCreate
@@ -26,6 +27,7 @@ def make_ledger_fixture():
         )
         db.add_all([org, user])
         db.flush()
+        set_tenant_context(db, org.id)
         debit = LedgerAccount(
             organization_id=org.id, code="CASH", name="Cash",
             account_type=LedgerAccountType.ASSET, currency="MMK",
@@ -53,6 +55,7 @@ def test_posting_is_balanced_idempotent_and_immutable():
     )
 
     with SessionLocal() as db:
+        set_tenant_context(db, organization_id)
         actor = db.get(User, user_id)
         first = post_journal_entry(db, organization_id, actor, payload)
         replay = post_journal_entry(db, organization_id, actor, payload)
@@ -70,6 +73,7 @@ def test_idempotency_key_cannot_be_reused_for_different_payload():
     organization_id, user_id, debit_id, credit_id = make_ledger_fixture()
     key = f"ledger-conflict-{uuid4().hex}"
     with SessionLocal() as db:
+        set_tenant_context(db, organization_id)
         actor = db.get(User, user_id)
         original = JournalEntryCreate(
             currency="MMK", idempotency_key=key, description="Original",
@@ -104,6 +108,7 @@ def test_cross_tenant_ledger_account_is_rejected():
         ],
     )
     with SessionLocal() as db:
+        set_tenant_context(db, organization_id)
         actor = db.get(User, user_id)
         with pytest.raises(HTTPException) as exc:
             post_journal_entry(db, organization_id, actor, payload)
