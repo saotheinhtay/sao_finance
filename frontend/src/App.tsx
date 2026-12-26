@@ -534,6 +534,9 @@ export default function App() {
   const [inviteBranchId, setInviteBranchId] = useState("");
   const [inviteToken, setInviteToken] = useState("");
   const [inviteBusy, setInviteBusy] = useState(false);
+  const [memberIdToUpdate, setMemberIdToUpdate] = useState("");
+  const [memberStatus, setMemberStatus] = useState<"active" | "suspended">("suspended");
+  const [memberStatusBusy, setMemberStatusBusy] = useState(false);
   const [partnerName, setPartnerName] = useState("");
   const [partnerCode, setPartnerCode] = useState("");
   const [partnerAdminUserId, setPartnerAdminUserId] = useState("");
@@ -855,6 +858,25 @@ export default function App() {
     }
   }
 
+  async function updateMemberStatus(event: FormEvent) {
+    event.preventDefault();
+    if (!organizationId || !memberIdToUpdate) return;
+    setMemberStatusBusy(true);
+    setError("");
+    try {
+      await api.request("/organizations/" + organizationId + "/members/" + memberIdToUpdate + "/status", {
+        method: "PATCH",
+        body: JSON.stringify({ status: memberStatus }),
+      });
+      setData(await api.get("/organizations/" + organizationId + "/members"));
+      setMemberIdToUpdate("");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Unable to update member status");
+    } finally {
+      setMemberStatusBusy(false);
+    }
+  }
+
   async function createInvitation(event: FormEvent) {
     event.preventDefault();
     if (!organizationId) return;
@@ -1160,6 +1182,16 @@ export default function App() {
                     <label>Merchant ID<input value={merchantIdToUpdate} onChange={(event) => setMerchantIdToUpdate(event.target.value)} placeholder="Merchant UUID" required /></label>
                     <label>New status<select value={merchantStatus} onChange={(event) => setMerchantStatus(event.target.value as "active" | "suspended")}><option value="active">Active</option><option value="suspended">Suspended</option></select></label>
                     <button className="primary-button invite-submit" type="submit" disabled={merchantStatusBusy}>{merchantStatusBusy ? "Updating…" : "Update status"} <span>→</span></button>
+                  </div>
+                </form>
+              )}
+              {tab === "members" && organization?.type === "partner" && organization?.role === "partner_admin" && (
+                <form className="invite-form status-action-form" onSubmit={(event) => void updateMemberStatus(event)}>
+                  <div className="invite-form-heading"><div><span className="eyebrow">MEMBER LIFECYCLE</span><strong>Activate or suspend member</strong><span>Suspension also disables the member's organization-level access. Member records remain available for audit and reactivation.</span></div></div>
+                  <div className="invite-fields">
+                    <label>Member ID<input value={memberIdToUpdate} onChange={(event) => setMemberIdToUpdate(event.target.value)} placeholder="Member UUID" required /></label>
+                    <label>New status<select value={memberStatus} onChange={(event) => setMemberStatus(event.target.value as "active" | "suspended")}><option value="active">Active</option><option value="suspended">Suspended</option></select></label>
+                    <button className="primary-button invite-submit" type="submit" disabled={memberStatusBusy}>{memberStatusBusy ? "Updating…" : "Update member status"} <span>→</span></button>
                   </div>
                 </form>
               )}
