@@ -37,22 +37,21 @@ def upgrade() -> None:
         sa.CheckConstraint("monthly_fee_minor >= 0", name="ck_subscription_plan_fee_nonnegative"),
     )
     op.create_table(
-        "merchant_subscriptions",
+        "organization_subscriptions",
         sa.Column("id", postgresql.UUID(as_uuid=True), primary_key=True),
         sa.Column("organization_id", postgresql.UUID(as_uuid=True), sa.ForeignKey("organizations.id", ondelete="RESTRICT"), nullable=False),
-        sa.Column("merchant_id", postgresql.UUID(as_uuid=True), sa.ForeignKey("merchants.id", ondelete="RESTRICT"), nullable=False),
-        sa.Column("plan_id", postgresql.UUID(as_uuid=True), sa.ForeignKey("subscription_plans.id", ondelete="RESTRICT"), nullable=False),
+        sa.Column(sa.Column("plan_id", postgresql.UUID(as_uuid=True), sa.ForeignKey("subscription_plans.id", ondelete="RESTRICT"), nullable=False),
         sa.Column("status", subscription_status, nullable=False, server_default="pending"),
         sa.Column("current_period_start", sa.DateTime(timezone=True), nullable=False),
         sa.Column("current_period_end", sa.DateTime(timezone=True), nullable=False),
         sa.Column("cancel_at_period_end", sa.Boolean(), nullable=False, server_default=sa.false()),
         sa.Column("created_at", sa.DateTime(timezone=True), nullable=False),
     )
-    op.create_index("ix_merchant_subscriptions_organization_id", "merchant_subscriptions", ["organization_id"])
-    op.create_index("ix_merchant_subscriptions_merchant_id", "merchant_subscriptions", ["merchant_id"])
-    op.create_index("ix_merchant_subscriptions_org_status", "merchant_subscriptions", ["organization_id", "status"])
+    op.create_index("ix_organization_subscriptions_organization_id", "merchant_subscriptions", ["organization_id"])
+    op.create_index("ix_organization_subscriptions_organization_id", "merchant_subscriptions", ["organization_id"])
+    op.create_index("ix_organization_subscriptions_org_status", "merchant_subscriptions", ["organization_id", "status"])
     op.create_index(
-        "uq_merchant_subscription_open", "merchant_subscriptions", ["merchant_id"],
+        "uq_organization_subscription_open", "merchant_subscriptions", ["merchant_id"],
         unique=True,
         postgresql_where=sa.text("status IN ('pending', 'trialing', 'active', 'past_due')"),
     )
