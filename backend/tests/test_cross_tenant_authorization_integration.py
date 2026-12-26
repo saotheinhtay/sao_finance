@@ -8,6 +8,10 @@ from app.api.organizations import require_branch_role, require_org_role
 from app.api.members import list_members
 from app.api.merchants import list_merchants
 from app.api.ledger import list_ledger_accounts
+from app.api.commercial import list_commission_rules, get_partner_subscription
+from app.api.invitations import list_invitations
+from app.api.loyalty import list_loyalty_programs
+from app.api.settlements import list_settlement_batches
 from app.core.tenant import set_tenant_context
 from app.db.session import SessionLocal
 from app.models.identity import (
@@ -127,3 +131,22 @@ def test_financial_and_merchant_directories_deny_foreign_tenant_user():
         with pytest.raises(HTTPException) as ledger_exc:
             list_ledger_accounts(org_b_id, db=db, user=user)
         assert ledger_exc.value.status_code == 403
+
+def test_commercial_settlement_loyalty_and_invitation_apis_deny_foreign_tenant():
+    org_a_id, org_b_id, _, user_id = make_tenant_access_fixture()
+    with SessionLocal() as db:
+        set_tenant_context(db, org_a_id)
+        user = db.get(User, user_id)
+
+        protected_calls = [
+            lambda: list_commission_rules(org_b_id, db=db, user=user),
+            lambda: get_partner_subscription(org_b_id, db=db, user=user),
+            lambda: list_settlement_batches(org_b_id, db=db, user=user),
+            lambda: list_loyalty_programs(org_b_id, db=db, user=user),
+            lambda: list_invitations(org_b_id, db=db, user=user),
+        ]
+        for call in protected_calls:
+            with pytest.raises(HTTPException) as exc:
+                call()
+            assert exc.value.status_code == 403
+\n
