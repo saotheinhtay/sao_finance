@@ -58,8 +58,9 @@ export class ApiClient {
     if (!response.ok) {
       let message = `Request failed (${response.status})`;
       try {
-        const payload = (await response.json()) as { detail?: string };
-        if (payload.detail) message = payload.detail;
+        const payload = (await response.json()) as { detail?: string | { message?: string } };
+        if (typeof payload.detail === "string") message = payload.detail;
+        else if (payload.detail && typeof payload.detail.message === "string") message = payload.detail.message;
       } catch {
         // Keep the HTTP status message when the response has no JSON body.
       }
