@@ -25,7 +25,7 @@ def setup_settlement_case():
         org = Organization(organization_type=OrganizationType.PARTNER,
                            name="Settlement Partner", code=f"SET-{suffix.upper()}")
         importer = User(email=f"import-{suffix}@example.test", full_name="Importer",
-                        password_hash="not-used")
+                        password_hash="not-used", mfa_enabled=True)
         approver = User(email=f"approve-{suffix}@example.test", full_name="Approver",
                         password_hash="not-used")
         db.add_all([org, importer, approver])
