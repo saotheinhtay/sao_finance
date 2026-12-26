@@ -5,6 +5,7 @@ import pytest
 from sqlalchemy import text
 from sqlalchemy.exc import DBAPIError
 
+from app.core.tenant import set_user_context
 from app.db.session import SessionLocal
 from app.models.identity import AuditEvent, User
 
@@ -19,6 +20,7 @@ def test_audit_events_reject_update_and_delete():
         )
         db.add(user)
         db.flush()
+        set_user_context(db, user.id)
         event = AuditEvent(
             actor_user_id=user.id,
             action="test.append_only",
