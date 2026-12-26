@@ -192,3 +192,9 @@ tbody tr:hover { background: #fbfdfd; }
 .invite-token button { border: 1px solid #b7dfd3; background: #fff; color: #16836f; border-radius: 7px; padding: 8px 11px; font-size: 9px; font-weight: 700; white-space: nowrap; }
 @media (max-width: 900px) { .invite-fields { grid-template-columns: 1fr 1fr; } .invite-submit { width: 100%; } }
 @media (max-width: 520px) { .invite-fields { grid-template-columns: 1fr; } .invite-token { align-items: flex-start; flex-direction: column; } }
+
+
+.payment-fields { grid-template-columns: minmax(180px, 1.4fr) minmax(140px, .8fr) minmax(110px, .55fr) minmax(160px, 1fr) auto; }
+.form-hint { color: #8d9ba8; font-size: 9px; margin-top: 10px; line-height: 1.5; }
+@media (max-width: 1000px) { .payment-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 520px) { .payment-fields { grid-template-columns: 1fr; } }
