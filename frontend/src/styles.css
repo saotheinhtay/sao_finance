@@ -174,3 +174,21 @@ tbody tr:hover { background: #fbfdfd; }
   .breadcrumbs span { display: none; }
   .date-chip { display: none; }
 }
+
+
+.invite-form { padding: 18px 20px; border-bottom: 1px solid #eef2f5; background: #fcfefd; }
+.invite-form-heading strong { display: block; color: #243c52; font: 700 13px Manrope, sans-serif; margin-top: 5px; }
+.invite-form-heading span:not(.eyebrow) { display: block; color: #8c9aa8; font-size: 10px; margin-top: 4px; }
+.invite-fields { display: grid; grid-template-columns: minmax(170px, 1.4fr) minmax(130px, .8fr) minmax(160px, 1fr) auto; gap: 10px; align-items: end; margin-top: 15px; }
+.invite-fields label { display: flex; flex-direction: column; gap: 6px; color: #63778a; font-size: 9px; font-weight: 700; }
+.invite-fields input, .invite-fields select { min-width: 0; width: 100%; border: 1px solid #e1e8ee; border-radius: 7px; padding: 10px; color: #29445a; background: #fff; outline: 0; font-size: 10px; }
+.invite-fields input:focus, .invite-fields select:focus { border-color: #50bba6; box-shadow: 0 0 0 3px #50bba61b; }
+.invite-submit { white-space: nowrap; padding: 11px 13px; font-size: 10px; }
+.invite-token { display: flex; justify-content: space-between; align-items: center; gap: 15px; margin-top: 14px; padding: 12px; border: 1px solid #ccebe1; background: #f0faf6; border-radius: 8px; }
+.invite-token strong, .invite-token span, .invite-token code { display: block; }
+.invite-token strong { color: #236b5d; font-size: 10px; }
+.invite-token span { color: #71988d; font-size: 9px; margin: 4px 0 7px; }
+.invite-token code { color: #255c54; font-size: 10px; overflow-wrap: anywhere; }
+.invite-token button { border: 1px solid #b7dfd3; background: #fff; color: #16836f; border-radius: 7px; padding: 8px 11px; font-size: 9px; font-weight: 700; white-space: nowrap; }
+@media (max-width: 900px) { .invite-fields { grid-template-columns: 1fr 1fr; } .invite-submit { width: 100%; } }
+@media (max-width: 520px) { .invite-fields { grid-template-columns: 1fr; } .invite-token { align-items: flex-start; flex-direction: column; } }
