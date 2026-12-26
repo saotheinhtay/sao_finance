@@ -149,4 +149,4 @@ def test_commercial_settlement_loyalty_and_invitation_apis_deny_foreign_tenant()
             with pytest.raises(HTTPException) as exc:
                 call()
             assert exc.value.status_code == 403
-\n
+
