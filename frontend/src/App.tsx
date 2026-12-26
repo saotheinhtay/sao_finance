@@ -170,6 +170,9 @@ export default function App() {
   const [merchantPhone, setMerchantPhone] = useState("");
   const [merchantEmail, setMerchantEmail] = useState("");
   const [merchantBusy, setMerchantBusy] = useState(false);
+  const [merchantIdToUpdate, setMerchantIdToUpdate] = useState("");
+  const [merchantStatus, setMerchantStatus] = useState<"active" | "suspended">("active");
+  const [merchantStatusBusy, setMerchantStatusBusy] = useState(false);
   const [paymentMerchantId, setPaymentMerchantId] = useState("");
   const [paymentAmount, setPaymentAmount] = useState("");
   const [paymentCurrency, setPaymentCurrency] = useState<"MMK" | "THB">("MMK");
@@ -244,6 +247,28 @@ export default function App() {
       setError(err instanceof Error ? err.message : "Unable to create POS payment");
     } finally {
       setPaymentBusy(false);
+    }
+  }
+
+  async function updateMerchantStatus(event: FormEvent) {
+    event.preventDefault();
+    if (!organizationId || !merchantIdToUpdate) return;
+    setMerchantStatusBusy(true);
+    setError("");
+    try {
+      await api.request("/organizations/" + organizationId + "/merchants/" + merchantIdToUpdate + "/status", {
+        method: "PATCH", body: JSON.stringify({ status: merchantStatus }),
+      });
+      const [merchants, branches] = await Promise.all([
+        api.get("/organizations/" + organizationId + "/merchants"),
+        api.get("/organizations/" + organizationId + "/branches"),
+      ]);
+      setData({ merchants, branches });
+      setMerchantIdToUpdate("");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Unable to update merchant status");
+    } finally {
+      setMerchantStatusBusy(false);
     }
   }
 
