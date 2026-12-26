@@ -163,6 +163,13 @@ export default function App() {
   const [partnerCode, setPartnerCode] = useState("");
   const [partnerAdminUserId, setPartnerAdminUserId] = useState("");
   const [partnerBusy, setPartnerBusy] = useState(false);
+  const [merchantBranchId, setMerchantBranchId] = useState("");
+  const [merchantCode, setMerchantCode] = useState("");
+  const [merchantName, setMerchantName] = useState("");
+  const [merchantCategory, setMerchantCategory] = useState("");
+  const [merchantPhone, setMerchantPhone] = useState("");
+  const [merchantEmail, setMerchantEmail] = useState("");
+  const [merchantBusy, setMerchantBusy] = useState(false);
 
   const organization = organizations.find((item) => item.organization_id === organizationId);
 
@@ -189,6 +196,37 @@ export default function App() {
       setAuthError(err instanceof Error ? err.message : "Unable to sign in");
     } finally {
       setAuthBusy(false);
+    }
+  }
+
+  async function createMerchant(event: FormEvent) {
+    event.preventDefault();
+    if (!organizationId) return;
+    setMerchantBusy(true);
+    setError("");
+    try {
+      const payload: DataObject = {
+        branch_id: merchantBranchId,
+        merchant_code: merchantCode,
+        display_name: merchantName,
+        category: merchantCategory || null,
+        contact_phone: merchantPhone || null,
+        contact_email: merchantEmail || null,
+      };
+      const [merchants, branches] = await Promise.all([
+        api.post("/organizations/" + organizationId + "/merchants", payload),
+        api.get("/organizations/" + organizationId + "/branches"),
+      ]);
+      setData({ merchants, branches });
+      setMerchantCode("");
+      setMerchantName("");
+      setMerchantCategory("");
+      setMerchantPhone("");
+      setMerchantEmail("");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Unable to create merchant");
+    } finally {
+      setMerchantBusy(false);
     }
   }
 
@@ -278,7 +316,11 @@ export default function App() {
           ]);
           result = { invitations, branches };
         } else if (tab === "merchants") {
-          result = await api.get(`${root}/merchants`);
+          const [merchants, branches] = await Promise.all([
+            api.get(`${root}/merchants`),
+            api.get(`${root}/branches`),
+          ]);
+          result = { merchants, branches };
         } else if (tab === "providers") {
           result = await api.get("/providers/capabilities");
         } else if (tab === "settlements") {
