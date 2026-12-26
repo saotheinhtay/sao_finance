@@ -60,7 +60,7 @@ Target branch: `develop`
 - Remaining: point expiry/adjustments, automatic tier discounts, campaign/lucky-draw engine, and reward analytics.
 
 ## Phase 9 — Frontend
-- [x] React/TypeScript dashboard with login, organization selector, overview, partner directory and onboarding form, members, invitation management, merchant directory and onboarding form, POS payment intents, providers, settlements, accounting, commercial, and loyalty views.
+- [x] React/TypeScript dashboard with login, organization selector, overview, partner directory and onboarding form, members, invitation management, merchant directory, onboarding and activation/suspension controls, mock POS payment creation and QR attempt flow, providers, settlements, accounting, commercial, and loyalty views.
 - [x] In-memory access/refresh token handling with refresh rotation.
 - Remaining: operational create/edit/approve forms, richer charts/reports, role-specific navigation, and cookie-based refresh tokens for production.
 
