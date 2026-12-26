@@ -1,6 +1,6 @@
 """Enforce holding-to-partner hierarchy at the database boundary.
 
-Revision ID: 0019_organization_hierarchy_guard
+Revision ID: 0019_org_hierarchy
 Revises: 0018_audit_event_rls
 """
 from alembic import op
