@@ -10,7 +10,8 @@
 - [x] Membership-scoped role foundation, organization membership listing, and authentication audit events.
 - [x] Holding-super-admin partner provisioning, partner-admin branch management, constrained operational membership assignment, and scoped authorization helpers.
 - [x] One-time, fail-closed CLI bootstrap for the initial holding tenant and super-admin (execution still required in the deployment environment).
-- Remaining: execute bootstrap in the controlled environment, comprehensive endpoint-level cross-tenant tests, invitations, MFA, rate limiting, and security hardening.
+- [x] Branch-scoped authorization helper and PostgreSQL partial unique indexes that correctly enforce nullable branch membership scope.
+- Remaining: execute bootstrap and migrations in the controlled environment, end-to-end cross-tenant API tests, invitations, MFA, rate limiting, and security hardening.
 
 ## Phase 3 — Members, merchants, and POS
 - [x] Organization-scoped member profile model, migration, partner-admin enrollment and paginated member directory.
