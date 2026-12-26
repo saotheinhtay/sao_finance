@@ -19,6 +19,7 @@ from app.api.deps import get_current_user
 from app.core.config import settings
 from app.core.mfa_policy import user_requires_mfa
 from app.core.mailer import send_email_verification_email, send_password_reset_email
+from app.core.security_alerts import notify_security_event
 from app.core.security import (
     create_access_token, decode_access_token_session_id, hash_password, hash_refresh_token,
     verify_password,
@@ -119,6 +120,16 @@ def _consume_mfa_factor(
         raise HTTPException(status_code=401, detail="Invalid MFA verification code")
     user.mfa_last_totp_counter = counter
     return "totp"
+
+
+def _is_new_device(db: Session, user: User, request: Request) -> bool:
+    """Detect a previously unseen user-agent without making geographic assumptions."""
+    user_agent = (request.headers.get("user-agent") or "")[:512]
+    if not user_agent:
+        return True
+    return db.scalar(select(RefreshSession.id).where(
+        RefreshSession.user_id == user.id, RefreshSession.user_agent == user_agent,
+    ).limit(1)) is None
 
 
 def _issue_tokens(user: User, db: Session, request: Request) -> "TokenOutput":
@@ -438,6 +449,7 @@ def confirm_password_reset(payload: PasswordResetConfirmInput, request: Request,
         resource_type="user", resource_id=str(user.id),
     ))
     db.commit()
+    notify_security_event(user, "password_reset", "Your SAO Finance password was reset. All existing sessions were revoked.")
     return {"message": "Password reset successfully. Sign in with your new password."}
 
 
@@ -463,7 +475,10 @@ def login(payload: LoginInput, request: Request, db: Session = Depends(get_db)):
             user.failed_login_attempts = 0
             user.locked_until = now + timedelta(minutes=settings.login_lockout_minutes)
         db.add(AuditEvent(actor_user_id=user.id, action="auth.login.failed", resource_type="user", resource_id=str(user.id)))
+        locked = user.locked_until is not None and user.locked_until > now
         db.commit()
+        if locked:
+            notify_security_event(user, "repeated_failed_login", "Multiple unsuccessful sign-in attempts triggered the account lockout protection.")
         raise HTTPException(status_code=401, detail="Invalid email or password")
     user.failed_login_attempts = 0
     user.locked_until = None
@@ -483,10 +498,13 @@ def login(payload: LoginInput, request: Request, db: Session = Depends(get_db)):
         db.add(AuditEvent(actor_user_id=user.id, action="auth.login.mfa_enrollment_required", resource_type="user", resource_id=str(user.id)))
         db.commit()
         return LoginOutput(mfa_required=True, mfa_challenge_token=_create_mfa_challenge(user, "privileged_enrollment"), mfa_challenge_purpose="privileged_enrollment")
+    new_device = _is_new_device(db, user, request)
     user.last_login_at = now
     tokens = _issue_tokens(user, db, request)
     db.add(AuditEvent(actor_user_id=user.id, action="auth.login", resource_type="user", resource_id=str(user.id)))
     db.commit()
+    if new_device:
+        notify_security_event(user, "new_device_login", "A successful sign-in was detected from a browser or device not previously used by this account.")
     return LoginOutput(**tokens.model_dump())
 
 
@@ -526,10 +544,13 @@ def login_mfa(payload: MFALoginInput, request: Request, db: Session = Depends(ge
         raise HTTPException(status_code=401, detail="MFA challenge has already been used")
     user.failed_login_attempts = 0
     user.locked_until = None
+    new_device = _is_new_device(db, user, request)
     user.last_login_at = datetime.now(timezone.utc)
     tokens = _issue_tokens(user, db, request)
     db.add(AuditEvent(actor_user_id=user.id, action=f"auth.login.mfa.{factor}", resource_type="user", resource_id=str(user.id)))
     db.commit()
+    if new_device:
+        notify_security_event(user, "new_device_login", "A successful MFA sign-in was detected from a browser or device not previously used by this account.")
     return tokens
 
 
@@ -628,6 +649,7 @@ def mfa_confirm(payload: MFACodeInput, db: Session = Depends(get_db), current_us
     ).values(revoked_at=datetime.now(timezone.utc)))
     db.add(AuditEvent(actor_user_id=user.id, action="auth.mfa.enabled", resource_type="user", resource_id=str(user.id)))
     db.commit()
+    notify_security_event(user, "mfa_enabled", "Multi-factor authentication was enabled for your account.")
     return {"enabled": True, "recovery_codes": recovery_codes}
 
 
@@ -640,6 +662,7 @@ def mfa_regenerate_recovery_codes(payload: MFARecoveryInput, db: Session = Depen
     codes = _store_recovery_codes(db, user)
     db.add(AuditEvent(actor_user_id=user.id, action="auth.mfa.recovery_codes_regenerated", resource_type="user", resource_id=str(user.id)))
     db.commit()
+    notify_security_event(user, "mfa_recovery_codes_rotated", "Your multi-factor authentication recovery codes were replaced. Previous codes are no longer valid.")
     return {"recovery_codes": codes}
 
 
@@ -661,6 +684,7 @@ def mfa_disable(payload: MFADisableInput, db: Session = Depends(get_db), current
     ).values(revoked_at=datetime.now(timezone.utc)))
     db.add(AuditEvent(actor_user_id=user.id, action="auth.mfa.disabled", resource_type="user", resource_id=str(user.id)))
     db.commit()
+    notify_security_event(user, "mfa_disabled", "Multi-factor authentication was disabled. Existing sessions were revoked.")
     return {"enabled": False}
 
 
@@ -791,6 +815,24 @@ def revoke_session(
         ))
         db.commit()
     return None
+
+
+@router.get("/security/activity")
+def security_activity(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Return only this account's recent authentication/security audit events."""
+    rows = db.scalars(
+        select(AuditEvent)
+        .where(AuditEvent.actor_user_id == current_user.id, AuditEvent.action.like("auth.%"))
+        .order_by(AuditEvent.created_at.desc())
+        .limit(50)
+    ).all()
+    return [{
+        "id": str(row.id), "action": row.action,
+        "resource_type": row.resource_type, "created_at": row.created_at,
+    } for row in rows]
 
 
 @router.get("/me")
