@@ -13,6 +13,7 @@ def _clear_request_context(db: Session) -> None:
         "app.current_user_id",
         "app.current_refresh_token_hash",
         "app.current_invitation_id",
+        "app.verified_provider_webhook",
     ):
         db.execute(
             text("SELECT set_config(:setting_name, '', false)"),
