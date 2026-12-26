@@ -77,6 +77,7 @@ def login(payload: LoginInput, request: Request, db: Session = Depends(get_db)):
     if not user or not user.is_active:
         raise HTTPException(status_code=401, detail="Invalid email or password")
     if user.locked_until and user.locked_until > now:
+        set_user_context(db, user.id)
         db.add(AuditEvent(actor_user_id=user.id, action="auth.login.locked", resource_type="user", resource_id=str(user.id)))
         db.commit()
         raise HTTPException(status_code=401, detail="Invalid email or password")
@@ -84,6 +85,7 @@ def login(payload: LoginInput, request: Request, db: Session = Depends(get_db)):
         user.locked_until = None
         user.failed_login_attempts = 0
     if not verify_password(payload.password, user.password_hash):
+        set_user_context(db, user.id)
         user.failed_login_attempts += 1
         if user.failed_login_attempts >= settings.login_lockout_attempts:
             user.failed_login_attempts = 0
