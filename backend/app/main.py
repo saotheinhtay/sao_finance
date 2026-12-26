@@ -11,6 +11,7 @@ from app.api.providers import router as providers_router
 from app.api.commercial import router as commercial_router
 from app.api.settlements import router as settlements_router
 from app.api.loyalty import router as loyalty_router
+from app.api.invitations import router as invitations_router
 from app.core.config import settings
 
 app = FastAPI(title=settings.app_name, version="1.0.0")
@@ -32,3 +33,4 @@ app.include_router(providers_router, prefix=settings.api_v1_prefix)
 app.include_router(commercial_router, prefix=settings.api_v1_prefix)
 app.include_router(settlements_router, prefix=settings.api_v1_prefix)
 app.include_router(loyalty_router, prefix=settings.api_v1_prefix)
+app.include_router(invitations_router, prefix=settings.api_v1_prefix)
