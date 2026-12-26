@@ -47,6 +47,8 @@ type LoginResponse = {
 
 type DataObject = Record<string, unknown>;
 
+type SecurityActivity = { id: string; action: string; resource_type: string; created_at: string };
+
 type DeviceSession = {
   id: string;
   current: boolean;
@@ -305,6 +307,8 @@ function SecuritySettings({ api, user, onUserUpdate, onLogout }: {
   const [sessions, setSessions] = useState<DeviceSession[]>([]);
   const [sessionsBusy, setSessionsBusy] = useState(false);
   const [sessionMessage, setSessionMessage] = useState("");
+  const [activity, setActivity] = useState<SecurityActivity[]>([]);
+  const [activityBusy, setActivityBusy] = useState(false);
 
   async function loadSessions() {
     setSessionsBusy(true);
@@ -318,7 +322,18 @@ function SecuritySettings({ api, user, onUserUpdate, onLogout }: {
     }
   }
 
-  useEffect(() => { void loadSessions(); }, [api]);
+  async function loadActivity() {
+    setActivityBusy(true);
+    try {
+      setActivity(await api.get<SecurityActivity[]>("/auth/security/activity"));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Unable to load security activity");
+    } finally {
+      setActivityBusy(false);
+    }
+  }
+
+  useEffect(() => { void loadSessions(); void loadActivity(); }, [api]);
 
   async function revokeSession(sessionId: string) {
     setSessionsBusy(true); setSessionMessage("");
@@ -401,6 +416,26 @@ function SecuritySettings({ api, user, onUserUpdate, onLogout }: {
     <section className="panel data-panel security-panel">
       <div className="panel-heading"><div><span className="eyebrow">ACCOUNT PROTECTION</span><h3>Multi-factor authentication</h3></div><span className={user.mfa_enabled ? "healthy-badge" : "status"}>{user.mfa_enabled ? "Enabled" : "Not enabled"}</span></div>
       <div className="security-content">
+        <div className="session-management">
+          <div className="panel-heading">
+            <div><span className="eyebrow">RECENT ACCOUNT EVENTS</span><h4>Security activity</h4></div>
+            <button className="secondary-button" type="button" onClick={() => void loadActivity()} disabled={activityBusy}>Refresh</button>
+          </div>
+          <p className="muted">Recent authentication, password, MFA, and session events recorded for this account.</p>
+          {activityBusy && activity.length === 0 ? <div className="loading-line" /> : activity.length === 0 ? <p className="muted">No security activity recorded yet.</p> : (
+            <div className="session-list">
+              {activity.map((item) => (
+                <div className="security-status-row" key={item.id}>
+                  <span className="status-symbol">•</span>
+                  <div className="session-details">
+                    <strong>{item.action.replaceAll(".", " · ").replaceAll("_", " ")}</strong>
+                    <span>{new Date(item.created_at).toLocaleString()} · {item.resource_type}</span>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
         <div className="session-management">
           <div className="panel-heading">
             <div><span className="eyebrow">ACTIVE DEVICES</span><h4>Signed-in sessions</h4></div>
