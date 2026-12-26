@@ -16,6 +16,9 @@ class Settings(BaseSettings):
     mmpay_webhook_secret: str | None = None
     promptpay_webhook_secret: str | None = None
     webhook_tolerance_seconds: int = 300
+    login_rate_limit_per_minute: int = 10
+    login_lockout_attempts: int = 5
+    login_lockout_minutes: int = 15
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
 
     @property
