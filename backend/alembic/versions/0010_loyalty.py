@@ -24,6 +24,13 @@ def upgrade() -> None:
     op.add_column("payment_intents", sa.Column("member_id", postgresql.UUID(as_uuid=True), nullable=True))
     op.create_foreign_key("fk_payment_intents_member_id_members", "payment_intents", "members", ["member_id"], ["id"], ondelete="RESTRICT")
     op.create_index("ix_payment_intents_member_id", "payment_intents", ["member_id"])
+    op.add_column("payment_intents", sa.Column("subtotal_minor", sa.BigInteger(), nullable=True))
+    op.add_column("payment_intents", sa.Column("discount_minor", sa.BigInteger(), nullable=False, server_default="0"))
+    op.execute("UPDATE payment_intents SET subtotal_minor = amount_minor WHERE subtotal_minor IS NULL")
+    op.alter_column("payment_intents", "subtotal_minor", nullable=False)
+    op.create_check_constraint("ck_payment_intent_subtotal_positive", "payment_intents", "subtotal_minor > 0")
+    op.create_check_constraint("ck_payment_intent_discount_nonnegative", "payment_intents", "discount_minor >= 0")
+    op.create_check_constraint("ck_payment_intent_discount_not_over_subtotal", "payment_intents", "discount_minor < subtotal_minor AND amount_minor = subtotal_minor - discount_minor")
 
     op.create_table(
         "loyalty_programs",
@@ -104,6 +111,8 @@ def upgrade() -> None:
         sa.Column("member_id", postgresql.UUID(as_uuid=True), sa.ForeignKey("members.id", ondelete="RESTRICT"), nullable=False),
         sa.Column("reward_id", postgresql.UUID(as_uuid=True), sa.ForeignKey("reward_definitions.id", ondelete="RESTRICT"), nullable=False),
         sa.Column("point_transaction_id", postgresql.UUID(as_uuid=True), sa.ForeignKey("point_transactions.id", ondelete="RESTRICT"), nullable=False),
+        sa.Column("applied_to_payment_intent_id", postgresql.UUID(as_uuid=True), sa.ForeignKey("payment_intents.id", ondelete="RESTRICT"), nullable=True, unique=True),
+        sa.Column("discount_minor", sa.BigInteger(), nullable=False, server_default="0"),
         sa.Column("points_spent", sa.BigInteger(), nullable=False),
         sa.Column("voucher_code", sa.String(40), nullable=False, unique=True),
         sa.Column("status", redemption_status, nullable=False, server_default="issued"),
@@ -112,6 +121,7 @@ def upgrade() -> None:
         sa.Column("created_at", sa.DateTime(timezone=True), nullable=False),
         sa.UniqueConstraint("point_transaction_id", name="uq_reward_redemption_point_transaction"),
         sa.CheckConstraint("points_spent > 0", name="ck_reward_redemption_points_spent"),
+        sa.CheckConstraint("discount_minor >= 0", name="ck_reward_redemption_discount_nonnegative"),
     )
     op.create_index("ix_reward_redemptions_organization_id", "reward_redemptions", ["organization_id"])
     op.create_index("ix_reward_redemptions_member_id", "reward_redemptions", ["member_id"])
@@ -153,5 +163,10 @@ def downgrade() -> None:
     op.drop_index("ix_payment_intents_member_id", table_name="payment_intents")
     op.drop_constraint("fk_payment_intents_member_id_members", "payment_intents", type_="foreignkey")
     op.drop_column("payment_intents", "member_id")
+    op.drop_constraint("ck_payment_intent_discount_not_over_subtotal", "payment_intents", type_="check")
+    op.drop_constraint("ck_payment_intent_discount_nonnegative", "payment_intents", type_="check")
+    op.drop_constraint("ck_payment_intent_subtotal_positive", "payment_intents", type_="check")
+    op.drop_column("payment_intents", "discount_minor")
+    op.drop_column("payment_intents", "subtotal_minor")
     redemption_status.drop(op.get_bind(), checkfirst=True)
     point_type.drop(op.get_bind(), checkfirst=True)
