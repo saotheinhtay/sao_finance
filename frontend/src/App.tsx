@@ -216,6 +216,7 @@ function Login({
           <span className="eyebrow">{challengeToken ? (challengePurpose === "privileged_enrollment" ? "SECURITY SETUP REQUIRED" : "SECOND FACTOR REQUIRED") : "WELCOME BACK"}</span>
           <h2>{challengeToken ? (challengePurpose === "privileged_enrollment" ? (recoveryCodes.length ? "Save your recovery codes" : "Set up authenticator MFA") : "Verify your identity") : "Sign in to SAO Finance"}</h2>
           <p className="muted">{challengeToken ? (challengePurpose === "privileged_enrollment" ? (recoveryCodes.length ? "These one-time codes are shown only once. Store them securely before continuing." : "Your role requires MFA. Scan the QR code, then verify the six-digit code from your authenticator app.") : "Enter the six-digit code from your authenticator app.") : "Use your organization account to continue."}</p>
+          {resetNotice && !challengeToken && <div className="success-banner">{resetNotice}</div>}
           {!challengeToken ? (
             <>
               <label>Email address<input type="email" autoComplete="username" value={email} onChange={(event) => setEmail(event.target.value)} placeholder="name@company.com" required /></label>
