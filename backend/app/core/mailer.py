@@ -93,8 +93,8 @@ def send_security_alert_email(recipient: str, subject: str, details: str) -> Non
     message["From"] = settings.smtp_from_email
     message["To"] = recipient
     message.set_content(
-        "A security-related change was detected on your SAO Finance account.\\n\\n"
-        f"{details}\\n\\n"
+        "A security-related change was detected on your SAO Finance account.\n\n"
+        f"{details}\n\n"
         "If you do not recognize this activity, sign in, review Account security, "
         "revoke unfamiliar sessions, and change your password."
     )
