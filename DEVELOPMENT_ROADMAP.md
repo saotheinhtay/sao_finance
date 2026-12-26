@@ -39,8 +39,10 @@
 - Remaining: subscription invoicing/renewal collection, plan entitlement enforcement on branch/merchant provisioning, approval workflows, and reconciliation-backed actual margin reporting.
 
 ## Phase 7 — Settlement and reconciliation
-- Settlement batches, provider statement ingestion, matching, exception queues.
-- Merchant/partner payable reports and approval workflows.
+- [x] Provider settlement statement batch import, reference/amount/currency matching, and exception statuses.
+- [x] Dual-control approval: importer cannot approve their own batch; approved attempts become settled.
+- [x] Settlement approval posts a balanced journal entry (debit bank cash asset, credit merchant payable liability) in the same database transaction.
+- Remaining: CSV statement ingestion, exception resolution/re-import, provider-specific settlement adapters, fee/commission allocation journals, and payable reporting.
 
 ## Phase 8 — Rewards, analytics, and launch readiness
 - Non-cash loyalty points and tier rules.
