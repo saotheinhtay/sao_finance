@@ -175,5 +175,6 @@ The next delivery milestone prioritizes the operating platform in this order. MM
 - [x] Add partner-admin branch activation/deactivation endpoint with row locking and audit events.
 - [x] Make branch directory include inactive branches so administrators can reactivate them.
 - [x] Add tests for branch deactivation audit, idempotent repeated state changes, and cross-partner branch isolation.
-- [ ] Add frontend branch lifecycle controls and role-specific browser tests.
+- [x] Add partner-admin frontend controls to create branches and activate/deactivate them.
+- [ ] Add role-specific browser tests for branch lifecycle controls.
 - [ ] Extend partner lifecycle controls and operational branch assignment review.
