@@ -421,6 +421,20 @@ export default function App() {
           ) : (
             <section className="panel data-panel">
               <div className="panel-heading"><div><span className="eyebrow">{activeItem?.group.toUpperCase()}</span><h3>{activeItem?.label} directory</h3></div><span className="record-count">{loading ? "Loading…" : Array.isArray(data) ? `${data.length} records` : "Live data"}</span></div>
+              {tab === "invitations" && (
+                <form className="invite-form" onSubmit={(event) => void createInvitation(event)}>
+                  <div className="invite-form-heading">
+                    <div><span className="eyebrow">TEAM ACCESS</span><strong>Invite a person</strong><span>Partner admins can invite branch managers, cashiers and members.</span></div>
+                  </div>
+                  <div className="invite-fields">
+                    <label>Email address<input type="email" value={inviteEmail} onChange={(event) => setInviteEmail(event.target.value)} placeholder="person@company.com" required /></label>
+                    <label>Role<select value={inviteRole} onChange={(event) => setInviteRole(event.target.value as "cashier" | "branch_manager" | "member")}><option value="cashier">Cashier</option><option value="branch_manager">Branch manager</option><option value="member">Member</option></select></label>
+                    {inviteRole !== "member" && <label>Branch<select value={inviteBranchId} onChange={(event) => setInviteBranchId(event.target.value)} required><option value="">Select branch</option>{(((data as DataObject | null)?.branches as DataObject[] | undefined) ?? []).map((branch) => <option key={String(branch.id)} value={String(branch.id)}>{String(branch.name)} · {String(branch.code)}</option>)}</select></label>}
+                    <button className="primary-button invite-submit" type="submit" disabled={inviteBusy}>{inviteBusy ? "Creating…" : "Create invitation"} <span>→</span></button>
+                  </div>
+                  {inviteToken && <div className="invite-token"><div><strong>One-time invitation token</strong><span>Send this securely to the invited person. It is shown only once.</span><code>{inviteToken}</code></div><button type="button" onClick={() => void navigator.clipboard.writeText(inviteToken)}>Copy token</button></div>}
+                </form>
+              )}
               {loading ? <div className="loading-state"><div className="spinner" />Loading organization data…</div> : data === null ? <div className="empty-state"><strong>Select an organization</strong></div> : <DataView data={data} />}
             </section>
           )}
