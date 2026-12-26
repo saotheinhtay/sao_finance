@@ -7,6 +7,9 @@ from app.services.ledger import post_journal_entry
 
 
 class EmptySession:
+    def execute(self, query, params=None):
+        return None
+
     def scalar(self, query):
         return None
 

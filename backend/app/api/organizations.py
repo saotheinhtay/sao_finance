@@ -105,6 +105,9 @@ def create_partner(payload: PartnerCreate, db: Session = Depends(get_db),
     db.add(partner)
     try:
         db.flush()
+        # Switch the RLS scope to the newly-created partner before provisioning
+        # its first administrator membership.
+        set_tenant_context(db, partner.id)
         db.add(Membership(user_id=admin.id, organization_id=partner.id,
                           role=MembershipRole.PARTNER_ADMIN))
         _audit(db, user, partner.id, "organization.partner.create", "organization", partner.id)

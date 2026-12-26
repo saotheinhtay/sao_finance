@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 from app.api.deps import get_current_user
 from app.api.organizations import require_org_role
 from app.db.session import get_db
+from app.core.tenant import set_tenant_context
 from app.models.identity import AuditEvent, MembershipRole, Organization, OrganizationType, User
 from app.models.payment_intent import PaymentIntent
 from app.models.provider import PaymentAttempt, ProviderAttemptStatus, ProviderCode
@@ -33,6 +34,9 @@ def _require_finance_role(db: Session, user: User, organization_id: UUID, roles:
 
 
 def _batch_response(db: Session, batch: SettlementBatch) -> dict:
+    # Reassert the owning tenant before reading child rows. This keeps the
+    # response correct after commit boundaries and makes the RLS dependency explicit.
+    set_tenant_context(db, batch.organization_id)
     lines = db.scalars(select(SettlementLine).where(
         SettlementLine.batch_id == batch.id
     ).order_by(SettlementLine.id)).all()

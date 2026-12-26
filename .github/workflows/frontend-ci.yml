@@ -29,6 +29,10 @@ jobs:
         run: npm install
       - name: Type-check and build
         run: npm run build
+      - name: Install Chromium for browser tests
+        run: npx playwright install --with-deps chromium
+      - name: Run frontend end-to-end tests
+        run: npm run test:e2e
       - name: Build frontend container
         working-directory: ${{ github.workspace }}
         run: docker build -f Dockerfile.frontend --build-arg VITE_API_BASE_URL=http://localhost:8000/api/v1 -t sao-finance-frontend:ci .

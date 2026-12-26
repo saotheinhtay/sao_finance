@@ -7,6 +7,7 @@ from fastapi import HTTPException
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
+from app.core.tenant import set_tenant_context, set_user_context
 from app.models.identity import AuditEvent, User
 from app.models.ledger import JournalEntry, JournalLine, LedgerAccount
 from app.schemas.ledger import JournalEntryCreate
@@ -39,6 +40,9 @@ def post_journal_entry(db: Session, organization_id: UUID, actor: User,
                        payload: JournalEntryCreate,
                        reversal_of_entry_id: UUID | None = None,
                        commit: bool = True) -> dict:
+    # The service receives the actor only from trusted application code.
+    set_user_context(db, actor.id)
+    set_tenant_context(db, organization_id)
     line_data = [line.model_dump(mode="json") for line in payload.lines]
     request_data = {
         "currency": payload.currency, "description": payload.description.strip(),

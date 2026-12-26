@@ -27,7 +27,7 @@ def setup_loyalty_case():
         member_user = User(email=f"member-{suffix}@example.test",
                            full_name="Loyalty Member", password_hash="not-used")
         cashier = User(email=f"cashier-{suffix}@example.test",
-                       full_name="Loyalty Cashier", password_hash="not-used")
+                       full_name="Loyalty Cashier", password_hash="not-used", mfa_enabled=True)
         db.add_all([org, member_user, cashier])
         db.flush()
         set_tenant_context(db, org.id)

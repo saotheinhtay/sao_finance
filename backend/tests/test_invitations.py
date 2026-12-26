@@ -17,9 +17,9 @@ def setup_invitation_case():
         org = Organization(organization_type=OrganizationType.PARTNER,
                            name="Invitation Partner", code=f"INV-{suffix.upper()}")
         admin = User(email=f"partner-admin-{suffix}@example.com",
-                     full_name="Partner Admin", password_hash="unused")
+                     full_name="Partner Admin", password_hash="unused", mfa_enabled=True)
         cashier = User(email=f"cashier-{suffix}@example.com",
-                       full_name="Invited Cashier", password_hash="unused")
+                       full_name="Invited Cashier", password_hash="unused", mfa_enabled=True)
         member = User(email=f"member-{suffix}@example.com",
                       full_name="Invited Member", password_hash="unused")
         db.add_all([org, admin, cashier, member])
@@ -87,3 +87,42 @@ def test_partner_invites_cashier_and_member_with_one_time_acceptance():
         set_tenant_context(db, org_id)
         member = db.get(Member, UUID(member_accept.json()["member_id"]))
         assert member is not None
+
+
+def test_concurrent_invitation_acceptance_is_one_time():
+    """Two simultaneous accepts must produce exactly one membership."""
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Barrier
+
+    org_id, admin_id, cashier_id, _, branch_id, cashier_email, _ = setup_invitation_case()
+    admin_token = create_access_token(admin_id)
+    cashier_token = create_access_token(cashier_id)
+    created = client.post(
+        f"/api/v1/organizations/{org_id}/invitations",
+        json={"email": cashier_email, "role": "cashier", "branch_id": str(branch_id)},
+        headers={"Authorization": f"Bearer {admin_token}"},
+    )
+    assert created.status_code == 201
+    token = created.json()["invitation_token"]
+    barrier = Barrier(2)
+
+    def accept():
+        barrier.wait(timeout=10)
+        return client.post(
+            f"/api/v1/organizations/{org_id}/invitations/accept",
+            json={"token": token},
+            headers={"Authorization": f"Bearer {cashier_token}"},
+        )
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        responses = list(pool.map(lambda _: accept(), range(2)))
+
+    assert sorted(response.status_code for response in responses) == [200, 409]
+    with SessionLocal() as db:
+        set_tenant_context(db, org_id)
+        memberships = db.query(Membership).filter(
+            Membership.user_id == cashier_id,
+            Membership.organization_id == org_id,
+            Membership.branch_id == branch_id,
+        ).all()
+        assert len(memberships) == 1

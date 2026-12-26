@@ -9,7 +9,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 from app.api.deps import get_current_user
 from app.api.organizations import require_org_role
-from app.core.tenant import set_tenant_context
+from app.core.tenant import set_tenant_context, set_invitation_context
 from app.db.session import get_db
 from app.models.identity import AuditEvent, Branch, Membership, MembershipRole, Organization, OrganizationType, User
 from app.models.invitation import OrganizationInvitation
@@ -145,6 +145,12 @@ def accept_invitation(organization_id: UUID, payload: InvitationAccept,
     ))
     if existing:
         raise HTTPException(status_code=409, detail="User already has an active membership in this scope")
+    # Mark the invitation accepted before inserting its membership. The RLS
+    # INSERT policy requires this exact, validated invitation context.
+    invitation.accepted_at = now
+    invitation.accepted_by_user_id = user.id
+    set_invitation_context(db, invitation.id)
+    db.flush()
     membership = Membership(
         user_id=user.id, organization_id=organization_id,
         branch_id=invitation.branch_id, role=invitation.role, is_active=True,
@@ -165,8 +171,6 @@ def accept_invitation(organization_id: UUID, payload: InvitationAccept,
             db.add(member)
             db.flush()
         member_id = str(member.id)
-    invitation.accepted_at = now
-    invitation.accepted_by_user_id = user.id
     db.add(AuditEvent(actor_user_id=user.id, organization_id=organization_id,
                       action="organization.invitation.accept",
                       resource_type="organization_invitation", resource_id=str(invitation.id)))

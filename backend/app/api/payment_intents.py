@@ -104,12 +104,22 @@ def create_payment_intent(organization_id: UUID, branch_id: UUID,
         db.commit()
     except IntegrityError:
         db.rollback()
+        # Rollback ends the failed transaction. Re-establish trusted request
+        # context before reading the winning row under forced tenant RLS.
+        set_tenant_context(db, organization_id)
         # A concurrent request may have won the idempotency-key race.
         winner = db.scalar(select(PaymentIntent).where(
             PaymentIntent.organization_id == organization_id,
             PaymentIntent.idempotency_key == payload.idempotency_key,
         ))
-        if winner and winner.branch_id == branch_id and winner.merchant_id == merchant.id and winner.subtotal_minor == payload.amount_minor and winner.currency == payload.currency and winner.created_by_user_id == user.id:
+        if winner and (
+            winner.branch_id == branch_id
+            and winner.merchant_id == merchant.id
+            and winner.subtotal_minor == payload.amount_minor
+            and winner.currency == payload.currency
+            and winner.created_by_user_id == user.id
+            and winner.member_id == payload.member_id
+        ):
             return _response(winner)
         raise HTTPException(status_code=409, detail="Idempotency key has already been used")
     return _response(intent)

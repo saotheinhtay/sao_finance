@@ -3,10 +3,13 @@ from fastapi.security import OAuth2PasswordBearer
 from sqlalchemy.orm import Session
 import jwt
 from app.core.security import decode_access_token
+from app.core.tenant import set_user_context
+from app.core.mfa_policy import user_requires_mfa
 from app.db.session import get_db
 from app.models.identity import User
 
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/api/v1/auth/login")
+
 
 def get_current_user(token: str = Depends(oauth2_scheme), db: Session = Depends(get_db)) -> User:
     try:
@@ -16,4 +19,13 @@ def get_current_user(token: str = Depends(oauth2_scheme), db: Session = Depends(
     user = db.get(User, user_id)
     if user is None or not user.is_active:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="User is inactive or unavailable")
+    # Identity context is derived only from a verified access token.
+    set_user_context(db, user.id)
+    # Re-evaluate membership roles on every request so newly privileged users
+    # cannot keep using a previously issued password-only access token.
+    if user_requires_mfa(db, user.id) and not user.mfa_enabled:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail={"code": "mfa_enrollment_required", "message": "Complete MFA enrollment before accessing SAO Finance."},
+        )
     return user

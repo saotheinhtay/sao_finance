@@ -19,6 +19,7 @@ class Settings(BaseSettings):
     login_rate_limit_per_minute: int = 10
     login_lockout_attempts: int = 5
     login_lockout_minutes: int = 15
+    mfa_encryption_key: str | None = None
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
 
     @property

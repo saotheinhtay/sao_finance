@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session
 from app.api.deps import get_current_user
 from app.api.organizations import require_branch_role
 from app.core.config import settings
-from app.core.tenant import set_tenant_context, set_provider_webhook_mode
+from app.core.tenant import set_tenant_context, set_provider_webhook_mode, set_verified_provider_webhook
 from app.db.session import get_db
 from app.models.identity import AuditEvent, MembershipRole, User
 from app.models.payment_intent import PaymentIntent, PaymentIntentStatus
@@ -150,6 +150,7 @@ async def receive_provider_webhook(provider_code: str, request: Request,
     supplied = signature.removeprefix("sha256=").strip()
     if not hmac.compare_digest(expected, supplied):
         raise HTTPException(status_code=401, detail="Invalid webhook signature")
+    set_verified_provider_webhook(db, True)
 
     try:
         event = json.loads(body)
