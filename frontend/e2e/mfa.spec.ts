@@ -165,8 +165,8 @@ test("password recovery requests a generic email response and completes a one-ti
 
   await page.goto("/?reset_token=test-one-time-reset-token");
   await expect(page.getByRole("heading", { name: "Choose a new password" })).toBeVisible();
-  await page.getByLabel("New password").fill("New-Strong-Password-2026!");
-  await page.getByLabel("Confirm new password").fill("New-Strong-Password-2026!");
+  await page.getByLabel("New password", { exact: true }).fill("New-Strong-Password-2026!");
+  await page.getByLabel("Confirm new password", { exact: true }).fill("New-Strong-Password-2026!");
   await page.getByRole("button", { name: "Update password" }).click();
   await expect(page.getByText("Password reset successfully. Sign in with your new password.")).toBeVisible();
   await expect(page.getByRole("heading", { name: "Sign in to SAO Finance" })).toBeVisible();
