@@ -162,6 +162,10 @@ export default function App() {
 
   const organization = organizations.find((item) => item.organization_id === organizationId);
 
+  useEffect(() => {
+    if (tab !== "invitations") setInviteToken("");
+  }, [tab, organizationId]);
+
   async function login(email: string, password: string) {
     setAuthBusy(true);
     setAuthError("");
