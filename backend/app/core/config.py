@@ -23,6 +23,8 @@ class Settings(BaseSettings):
     login_rate_limit_per_minute: int = 10
     login_lockout_attempts: int = 5
     login_lockout_minutes: int = 15
+    payment_intent_rate_limit_per_minute: int = 60
+    provider_attempt_rate_limit_per_minute: int = 30
     mfa_encryption_key: str | None = None
     smtp_host: str | None = None
     smtp_port: int = 587
