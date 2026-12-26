@@ -12,6 +12,10 @@ on:
   pull_request:
     paths:
       - "backend/**"
+      - "Dockerfile.backend"
+      - "docker-compose.yml"
+      - "docker/postgres/init/**"
+      - ".env.example"
       - ".github/workflows/backend-ci.yml"
 
 jobs:
