@@ -4,6 +4,7 @@ from uuid import UUID, uuid4
 from sqlalchemy import select
 from fastapi.testclient import TestClient
 from app.db.session import SessionLocal
+from app.core.tenant import set_tenant_context
 from app.main import app
 from app.core.security import create_access_token
 from app.models.identity import Organization, OrganizationType, User, Membership, MembershipRole, Branch
@@ -29,6 +30,7 @@ def setup_settlement_case():
                         password_hash="not-used")
         db.add_all([org, importer, approver])
         db.flush()
+        set_tenant_context(db, org.id)
         db.add_all([
             Membership(user_id=importer.id, organization_id=org.id,
                        role=MembershipRole.FINANCE_DIRECTOR),
@@ -113,6 +115,7 @@ def test_settlement_import_match_and_separate_approver():
     assert approved.json()["status"] == "approved"
 
     with SessionLocal() as db:
+        set_tenant_context(db, org_id)
         attempt = db.get(PaymentAttempt, attempt_id)
         batch = db.get(SettlementBatch, UUID(batch_id))
         assert attempt.status == ProviderAttemptStatus.SETTLED
