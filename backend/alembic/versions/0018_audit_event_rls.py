@@ -32,11 +32,19 @@ def upgrade() -> None:
         CREATE POLICY audit_event_insert_scope ON audit_events
         FOR INSERT
         WITH CHECK (
-            actor_user_id IS NOT NULL
-            AND actor_user_id::text = nullif(current_setting('app.current_user_id', true), '')
-            AND (
-                organization_id IS NULL
-                OR organization_id::text = nullif(current_setting('app.current_organization_id', true), '')
+            (
+                actor_user_id IS NOT NULL
+                AND actor_user_id::text = nullif(current_setting('app.current_user_id', true), '')
+                AND (
+                    organization_id IS NULL
+                    OR organization_id::text = nullif(current_setting('app.current_organization_id', true), '')
+                )
+            )
+            OR (
+                actor_user_id IS NULL
+                AND action LIKE 'provider.webhook.%'
+                AND organization_id::text = nullif(current_setting('app.current_organization_id', true), '')
+                AND current_setting('app.verified_provider_webhook', true) = 'true'
             )
         )
     """)
