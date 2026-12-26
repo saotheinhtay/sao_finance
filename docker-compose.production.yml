@@ -17,8 +17,7 @@ services:
         max-size: "10m"
         max-file: "5"
   api:
-    ports: !reset []
-    ports:
+    ports: !override
       - "127.0.0.1:8000:8000"
     read_only: true
     tmpfs:
@@ -51,8 +50,7 @@ services:
         max-size: "10m"
         max-file: "5"
   frontend:
-    ports: !reset []
-    ports:
+    ports: !override
       - "127.0.0.1:8080:8080"
     logging:
       options:
