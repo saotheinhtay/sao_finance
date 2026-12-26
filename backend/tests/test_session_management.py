@@ -1,5 +1,4 @@
 """Device session inventory and immediate remote revocation tests."""
-import hashlib
 from datetime import datetime, timedelta, timezone
 from uuid import uuid4
 
