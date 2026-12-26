@@ -135,3 +135,12 @@ The software foundation is implemented in stages, but SAO Finance is not approve
 - [x] PostgreSQL migrations, full backend tests (including rate-limit and payment integration cases), and backend Docker build passed (run 52024797109: https://github.com/saotheinhtay/sao_finance/actions/runs/52024797109).
 - [ ] Tune production limits from measured traffic and define monitored operational thresholds.
 
+
+## Phase 27 — Continuous security analysis and dependency hygiene
+- [x] Add scheduled CodeQL analysis for Python and JavaScript/TypeScript.
+- [x] Add weekly Dependabot updates for pip, npm, GitHub Actions, and Docker.
+- [ ] Verify CodeQL workflow execution and repository code-scanning availability.
+- [ ] Review initial CodeQL findings and Dependabot update proposals.
+- [ ] Add SBOM generation, container vulnerability scanning, and signed release artifacts.
+- [ ] Pin third-party GitHub Actions to reviewed full commit SHAs.
+
