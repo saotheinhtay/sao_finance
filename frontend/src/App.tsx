@@ -175,7 +175,7 @@ export default function App() {
 
   async function logout() {
     try {
-      const refreshToken = (api as unknown as { refreshToken?: string }).refreshToken;
+      const refreshToken = api.getRefreshToken();
       if (refreshToken) await api.post("/auth/logout", { refresh_token: refreshToken });
     } catch {
       // Clear the local session even if the server is unavailable.
