@@ -69,6 +69,11 @@ def create_payment_attempt(organization_id: UUID, intent_id: UUID,
         PaymentAttempt.idempotency_key == payload.idempotency_key,
     ))
     if existing:
+        if existing.payment_intent_id != intent.id:
+            raise HTTPException(
+                status_code=409,
+                detail="Idempotency key was already used for a different payment intent",
+            )
         return _attempt_response(existing)
     now = datetime.now(timezone.utc)
     if intent.expires_at <= now:
