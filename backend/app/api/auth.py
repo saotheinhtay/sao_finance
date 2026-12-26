@@ -363,6 +363,7 @@ def confirm_email_verification(payload: EmailVerificationConfirmInput, db: Sessi
         resource_type="user", resource_id=str(user.id),
     ))
     db.commit()
+    notify_security_event(user, "email_verified", "Your SAO Finance email address was successfully verified.")
     return {"message": "Email address verified. You can now sign in."}
 
 
@@ -608,10 +609,14 @@ def mfa_required_confirm(payload: MFAEnrollmentConfirmInput, request: Request, d
     user.mfa_enabled = True
     user.mfa_last_totp_counter = counter
     user.last_login_at = now
+    new_device = _is_new_device(db, user, request)
     recovery_codes = _store_recovery_codes(db, user)
     tokens = _issue_tokens(user, db, request)
     db.add(AuditEvent(actor_user_id=user.id, action="auth.mfa.required_enrollment_confirmed", resource_type="user", resource_id=str(user.id)))
     db.commit()
+    notify_security_event(user, "mfa_enabled", "Multi-factor authentication was enabled as required for your account.")
+    if new_device:
+        notify_security_event(user, "new_device_login", "A successful sign-in was detected from a browser or device not previously used by this account.")
     # Recovery codes are intentionally returned once with the first authenticated session.
     return {**tokens.model_dump(), "recovery_codes": recovery_codes}
 
