@@ -7,6 +7,7 @@ from uuid import uuid4
 from fastapi.testclient import TestClient
 from app.core.config import settings
 from app.db.session import SessionLocal
+from app.core.tenant import set_tenant_context
 from app.main import app
 from app.models.identity import Organization, OrganizationType, User, Branch
 from app.models.merchant import Merchant, MerchantStatus
@@ -26,6 +27,7 @@ def create_pending_attempt():
                     password_hash="not-used")
         db.add_all([org, user])
         db.flush()
+        set_tenant_context(db, org.id)
         branch = Branch(organization_id=org.id, name="Test Branch", code="MAIN")
         db.add(branch)
         db.flush()
@@ -84,6 +86,7 @@ def test_signed_webhook_is_idempotent_and_does_not_post_ledger(monkeypatch):
     assert replay.json()["duplicate"] is True
 
     with SessionLocal() as db:
+        set_tenant_context(db, organization_id)
         attempt = db.get(PaymentAttempt, attempt_id)
         intent = db.get(PaymentIntent, intent_id)
         assert attempt.status == ProviderAttemptStatus.SUCCEEDED
