@@ -2,7 +2,7 @@ from fastapi import Depends, HTTPException, status
 from fastapi.security import OAuth2PasswordBearer
 from sqlalchemy.orm import Session
 import jwt
-from app.core.security import decode_access_token
+from app.core.security import decode_access_token_with_version
 from app.core.tenant import set_user_context
 from app.core.mfa_policy import user_requires_mfa
 from app.db.session import get_db
@@ -13,12 +13,14 @@ oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/api/v1/auth/login")
 
 def get_current_user(token: str = Depends(oauth2_scheme), db: Session = Depends(get_db)) -> User:
     try:
-        user_id = decode_access_token(token)
+        user_id, token_version = decode_access_token_with_version(token)
     except (jwt.PyJWTError, ValueError):
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid or expired access token", headers={"WWW-Authenticate": "Bearer"})
     user = db.get(User, user_id)
     if user is None or not user.is_active:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="User is inactive or unavailable")
+    if token_version != user.auth_token_version:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Access token has been revoked")
     # Identity context is derived only from a verified access token.
     set_user_context(db, user.id)
     # Re-evaluate membership roles on every request so newly privileged users
