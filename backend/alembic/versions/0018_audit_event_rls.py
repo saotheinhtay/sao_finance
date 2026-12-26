@@ -29,6 +29,35 @@ def upgrade() -> None:
         )
     """)
     op.execute("""
+        CREATE POLICY audit_event_update_guard ON audit_events
+        FOR UPDATE
+        USING (
+            (
+                organization_id IS NOT NULL
+                AND organization_id::text = nullif(current_setting('app.current_organization_id', true), '')
+            )
+            OR (
+                organization_id IS NULL
+                AND actor_user_id::text = nullif(current_setting('app.current_user_id', true), '')
+            )
+        )
+        WITH CHECK (false)
+    """)
+    op.execute("""
+        CREATE POLICY audit_event_delete_guard ON audit_events
+        FOR DELETE
+        USING (
+            (
+                organization_id IS NOT NULL
+                AND organization_id::text = nullif(current_setting('app.current_organization_id', true), '')
+            )
+            OR (
+                organization_id IS NULL
+                AND actor_user_id::text = nullif(current_setting('app.current_user_id', true), '')
+            )
+        )
+    """)
+    op.execute("""
         CREATE POLICY audit_event_insert_scope ON audit_events
         FOR INSERT
         WITH CHECK (
@@ -52,6 +81,8 @@ def upgrade() -> None:
 
 def downgrade() -> None:
     op.execute("DROP POLICY IF EXISTS audit_event_insert_scope ON audit_events")
+    op.execute("DROP POLICY IF EXISTS audit_event_update_guard ON audit_events")
+    op.execute("DROP POLICY IF EXISTS audit_event_delete_guard ON audit_events")
     op.execute("DROP POLICY IF EXISTS audit_event_select_scope ON audit_events")
     op.execute("ALTER TABLE audit_events NO FORCE ROW LEVEL SECURITY")
     op.execute("ALTER TABLE audit_events DISABLE ROW LEVEL SECURITY")
