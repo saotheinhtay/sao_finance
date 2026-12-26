@@ -27,11 +27,11 @@ def _reset_limit_keys(email: str):
 
 
 def test_password_reset_is_one_time_and_revokes_existing_sessions(monkeypatch):
-    email = f"reset-{uuid4().hex[:12]}@example.test"
+    email = f"reset-{uuid4().hex[:12]}@example.com"
     original_password = "Original-Password-2026!"
     captured = {}
     monkeypatch.setattr(settings, "smtp_host", "smtp.example.test")
-    monkeypatch.setattr(settings, "smtp_from_email", "security@example.test")
+    monkeypatch.setattr(settings, "smtp_from_email", "security@example.com")
 
     def capture_email(recipient: str, token: str):
         captured["recipient"] = recipient
@@ -91,9 +91,9 @@ def test_password_reset_is_one_time_and_revokes_existing_sessions(monkeypatch):
 
 
 def test_password_reset_request_does_not_disclose_unknown_email(monkeypatch):
-    email = f"unknown-{uuid4().hex[:12]}@example.test"
+    email = f"unknown-{uuid4().hex[:12]}@example.com"
     monkeypatch.setattr(settings, "smtp_host", "smtp.example.test")
-    monkeypatch.setattr(settings, "smtp_from_email", "security@example.test")
+    monkeypatch.setattr(settings, "smtp_from_email", "security@example.com")
     sent = []
     monkeypatch.setattr("app.api.auth.send_password_reset_email", lambda *args: sent.append(args))
     for key in _reset_limit_keys(email):
