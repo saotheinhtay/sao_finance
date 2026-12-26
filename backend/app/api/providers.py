@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session
 from app.api.deps import get_current_user
 from app.api.organizations import require_branch_role
 from app.core.config import settings
-from app.core.tenant import set_tenant_context
+from app.core.tenant import set_tenant_context, set_provider_webhook_mode
 from app.db.session import get_db
 from app.models.identity import AuditEvent, MembershipRole, User
 from app.models.payment_intent import PaymentIntent, PaymentIntentStatus
@@ -170,6 +170,7 @@ async def receive_provider_webhook(provider_code: str, request: Request,
             raise HTTPException(status_code=409, detail="Webhook event ID was reused with different content")
         return {"accepted": True, "duplicate": True}
 
+    set_provider_webhook_mode(db, True)
     attempt = db.scalar(select(PaymentAttempt).where(
         PaymentAttempt.provider == provider,
         PaymentAttempt.provider_reference == provider_reference,
@@ -177,6 +178,7 @@ async def receive_provider_webhook(provider_code: str, request: Request,
     if not attempt:
         raise HTTPException(status_code=404, detail="Provider payment attempt not found")
     set_tenant_context(db, attempt.organization_id)
+    set_provider_webhook_mode(db, False)
     target_status = ProviderAttemptStatus.SUCCEEDED if outcome == "succeeded" else ProviderAttemptStatus.FAILED
     if attempt.status != ProviderAttemptStatus.PENDING and attempt.status != target_status:
         raise HTTPException(status_code=409, detail="Provider attempt is already in a different terminal state")
