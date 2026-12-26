@@ -38,7 +38,7 @@ def create_pending_attempt():
         intent = PaymentIntent(
             organization_id=org.id, branch_id=branch.id, merchant_id=merchant.id,
             created_by_user_id=user.id, idempotency_key=f"intent-{suffix}",
-            amount_minor=1200, currency="MMK", status=PaymentIntentStatus.SUBMITTED,
+            subtotal_minor=1200, discount_minor=0, amount_minor=1200, currency="MMK", status=PaymentIntentStatus.SUBMITTED,
             expires_at=datetime.now(timezone.utc) + timedelta(minutes=10),
         )
         db.add(intent)
