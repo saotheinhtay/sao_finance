@@ -1,5 +1,6 @@
 """Authentication, session management, and TOTP multi-factor authentication."""
 import hashlib
+import logging
 import secrets
 from datetime import datetime, timedelta, timezone
 from uuid import UUID, uuid4
@@ -17,6 +18,7 @@ from sqlalchemy.orm import Session
 from app.api.deps import get_current_user
 from app.core.config import settings
 from app.core.mfa_policy import user_requires_mfa
+from app.core.mailer import send_password_reset_email
 from app.core.security import (
     create_access_token, hash_password, hash_refresh_token,
     verify_password,
@@ -26,6 +28,7 @@ from app.db.session import get_db
 from app.models.identity import AuditEvent, MFARecoveryCode, RefreshSession, User
 
 router = APIRouter(prefix="/auth", tags=["authentication"])
+logger = logging.getLogger(__name__)
 redis_client = Redis.from_url(
     settings.redis_url, decode_responses=True,
     socket_timeout=2, socket_connect_timeout=2,
@@ -174,6 +177,15 @@ class LoginInput(BaseModel):
     password: str
 
 
+class PasswordResetRequestInput(BaseModel):
+    email: EmailStr
+
+
+class PasswordResetConfirmInput(BaseModel):
+    token: str = Field(min_length=40, max_length=128)
+    new_password: str = Field(min_length=12, max_length=128)
+
+
 class RefreshInput(BaseModel):
     refresh_token: str
 
@@ -244,6 +256,91 @@ def register(payload: RegisterInput, db: Session = Depends(get_db)):
     tokens = _issue_tokens(user, db)
     db.commit()
     return tokens
+
+
+@router.post("/password-reset/request", status_code=status.HTTP_202_ACCEPTED)
+def request_password_reset(payload: PasswordResetRequestInput, request: Request, db: Session = Depends(get_db)):
+    """Always return the same public response to avoid account enumeration."""
+    if not settings.smtp_host or not settings.smtp_from_email:
+        raise HTTPException(status_code=503, detail="Account recovery email is not configured")
+
+    client_ip = request.client.host if request.client else "unknown"
+    email = payload.email.lower()
+    ip_digest = hashlib.sha256(client_ip.encode("utf-8")).hexdigest()
+    email_digest = hashlib.sha256(email.encode("utf-8")).hexdigest()
+    try:
+        ip_attempts = redis_client.incr(f"sao:auth:password-reset:ip:{ip_digest}")
+        email_attempts = redis_client.incr(f"sao:auth:password-reset:email:{email_digest}")
+        if ip_attempts == 1:
+            redis_client.expire(f"sao:auth:password-reset:ip:{ip_digest}", 900)
+        if email_attempts == 1:
+            redis_client.expire(f"sao:auth:password-reset:email:{email_digest}", 900)
+    except RedisError as exc:
+        raise HTTPException(status_code=503, detail="Account recovery service is unavailable") from exc
+    if ip_attempts > settings.password_reset_rate_limit or email_attempts > settings.password_reset_rate_limit:
+        raise HTTPException(status_code=429, detail="Too many recovery requests. Try again later.")
+
+    user = db.scalar(select(User).where(User.email == email, User.is_active.is_(True)))
+    if user:
+        token = secrets.token_urlsafe(48)
+        token_key = "sao:auth:password-reset:token:" + hashlib.sha256(token.encode("utf-8")).hexdigest()
+        try:
+            redis_client.set(token_key, str(user.id), ex=900)
+            send_password_reset_email(email, token)
+        except Exception as exc:
+            try:
+                redis_client.delete(token_key)
+            except RedisError:
+                logger.exception("Unable to clean up failed password reset token")
+            # Do not reveal whether the address belongs to an account.
+            logger.exception("Password reset email delivery failed")
+    return {"message": "If the account exists, password reset instructions will be sent."}
+
+
+@router.post("/password-reset/confirm", status_code=status.HTTP_200_OK)
+def confirm_password_reset(payload: PasswordResetConfirmInput, request: Request, db: Session = Depends(get_db)):
+    client_ip = request.client.host if request.client else "unknown"
+    ip_digest = hashlib.sha256(client_ip.encode("utf-8")).hexdigest()
+    rate_key = f"sao:auth:password-reset:confirm:{ip_digest}"
+    try:
+        attempts = redis_client.incr(rate_key)
+        if attempts == 1:
+            redis_client.expire(rate_key, 300)
+    except RedisError as exc:
+        raise HTTPException(status_code=503, detail="Account recovery service is unavailable") from exc
+    if attempts > 10:
+        raise HTTPException(status_code=429, detail="Too many password reset attempts. Try again later.")
+
+    token_key = "sao:auth:password-reset:token:" + hashlib.sha256(payload.token.encode("utf-8")).hexdigest()
+    try:
+        user_id_value = redis_client.getdel(token_key)
+    except RedisError as exc:
+        raise HTTPException(status_code=503, detail="Account recovery service is unavailable") from exc
+    if not user_id_value:
+        raise HTTPException(status_code=400, detail="Password reset link is invalid or expired")
+
+    try:
+        user_id = UUID(user_id_value)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail="Password reset link is invalid or expired") from exc
+    user = db.scalar(select(User).where(User.id == user_id).with_for_update())
+    if not user or not user.is_active:
+        raise HTTPException(status_code=400, detail="Password reset link is invalid or expired")
+
+    now = datetime.now(timezone.utc)
+    set_user_context(db, user.id)
+    user.password_hash = hash_password(payload.new_password)
+    user.password_changed_at = now
+    db.execute(update(RefreshSession).where(
+        RefreshSession.user_id == user.id,
+        RefreshSession.revoked_at.is_(None),
+    ).values(revoked_at=now))
+    db.add(AuditEvent(
+        actor_user_id=user.id, action="auth.password.reset",
+        resource_type="user", resource_id=str(user.id),
+    ))
+    db.commit()
+    return {"message": "Password reset successfully. Sign in with your new password."}
 
 
 @router.post("/login", response_model=LoginOutput)
