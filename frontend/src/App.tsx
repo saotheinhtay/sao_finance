@@ -538,6 +538,12 @@ export default function App() {
   const [partnerCode, setPartnerCode] = useState("");
   const [partnerAdminUserId, setPartnerAdminUserId] = useState("");
   const [partnerBusy, setPartnerBusy] = useState(false);
+  const [branchName, setBranchName] = useState("");
+  const [branchCode, setBranchCode] = useState("");
+  const [branchBusy, setBranchBusy] = useState(false);
+  const [branchIdToUpdate, setBranchIdToUpdate] = useState("");
+  const [branchActive, setBranchActive] = useState(true);
+  const [branchStatusBusy, setBranchStatusBusy] = useState(false);
   const [merchantBranchId, setMerchantBranchId] = useState("");
   const [merchantCode, setMerchantCode] = useState("");
   const [merchantName, setMerchantName] = useState("");
@@ -768,6 +774,42 @@ export default function App() {
     }
   }
 
+  async function createBranch(event: FormEvent) {
+    event.preventDefault();
+    if (!organizationId) return;
+    setBranchBusy(true);
+    setError("");
+    try {
+      await api.post("/organizations/" + organizationId + "/branches", { name: branchName, code: branchCode });
+      setBranchName("");
+      setBranchCode("");
+      setData(await api.get("/organizations/" + organizationId + "/branches"));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Unable to create branch");
+    } finally {
+      setBranchBusy(false);
+    }
+  }
+
+  async function updateBranchStatus(event: FormEvent) {
+    event.preventDefault();
+    if (!organizationId || !branchIdToUpdate) return;
+    setBranchStatusBusy(true);
+    setError("");
+    try {
+      await api.request("/organizations/" + organizationId + "/branches/" + branchIdToUpdate + "/status", {
+        method: "PATCH",
+        body: JSON.stringify({ is_active: branchActive }),
+      });
+      setData(await api.get("/organizations/" + organizationId + "/branches"));
+      setBranchIdToUpdate("");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Unable to update branch status");
+    } finally {
+      setBranchStatusBusy(false);
+    }
+  }
+
   async function createPartner(event: FormEvent) {
     event.preventDefault();
     if (!organizationId) return;
@@ -844,7 +886,9 @@ export default function App() {
         const root = `/organizations/${organizationId}`;
         let result: unknown;
         if (tab === "partners") {
-          result = await api.get("/organizations/partners");
+          result = organization?.type === "holding"
+            ? await api.get("/organizations/partners")
+            : await api.get(`${root}/branches`);
         } else if (tab === "members") {
           result = await api.get(`${root}/members`);
         } else if (tab === "invitations") {
@@ -1096,6 +1140,26 @@ export default function App() {
                     <button className="primary-button invite-submit" type="submit" disabled={merchantStatusBusy}>{merchantStatusBusy ? "Updating…" : "Update status"} <span>→</span></button>
                   </div>
                 </form>
+              )}
+              {tab === "partners" && organization?.type === "partner" && organization?.role === "partner_admin" && (
+                <>
+                  <form className="invite-form" onSubmit={(event) => void createBranch(event)}>
+                    <div className="invite-form-heading"><div><span className="eyebrow">BRANCH OPERATIONS</span><strong>Create branch</strong><span>Register a branch under this partner organization.</span></div></div>
+                    <div className="invite-fields">
+                      <label>Branch name<input value={branchName} onChange={(event) => setBranchName(event.target.value)} placeholder="Branch name" minLength={2} required /></label>
+                      <label>Branch code<input value={branchCode} onChange={(event) => setBranchCode(event.target.value.toUpperCase())} placeholder="BRANCH_001" pattern="[A-Za-z0-9_-]{2,50}" required /></label>
+                      <button className="primary-button invite-submit" type="submit" disabled={branchBusy}>{branchBusy ? "Creating…" : "Create branch"} <span>→</span></button>
+                    </div>
+                  </form>
+                  <form className="invite-form status-action-form" onSubmit={(event) => void updateBranchStatus(event)}>
+                    <div className="invite-form-heading"><div><span className="eyebrow">BRANCH LIFECYCLE</span><strong>Activate or deactivate branch</strong><span>Inactive branches remain visible for reactivation.</span></div></div>
+                    <div className="invite-fields">
+                      <label>Branch ID<input value={branchIdToUpdate} onChange={(event) => setBranchIdToUpdate(event.target.value)} placeholder="Branch UUID" required /></label>
+                      <label>New status<select value={branchActive ? "active" : "inactive"} onChange={(event) => setBranchActive(event.target.value === "active")}><option value="active">Active</option><option value="inactive">Inactive</option></select></label>
+                      <button className="primary-button invite-submit" type="submit" disabled={branchStatusBusy}>{branchStatusBusy ? "Updating…" : "Update branch status"} <span>→</span></button>
+                    </div>
+                  </form>
+                </>
               )}
               {tab === "partners" && organization?.type === "holding" && organization?.role === "super_admin" && (
                 <form className="invite-form" onSubmit={(event) => void createPartner(event)}>
