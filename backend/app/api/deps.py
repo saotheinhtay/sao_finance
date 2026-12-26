@@ -26,12 +26,14 @@ def get_current_user(token: str = Depends(oauth2_scheme), db: Session = Depends(
     # Identity context is derived only from a verified access token.
     set_user_context(db, user.id)
     if session_id is not None:
-        session = db.scalar(RefreshSession.__table__.select().where(
-            RefreshSession.id == session_id,
-            RefreshSession.user_id == user.id,
-        ))
+        session = db.scalar(
+            __import__("sqlalchemy").select(RefreshSession).where(
+                RefreshSession.id == session_id,
+                RefreshSession.user_id == user.id,
+            )
+        )
         now = datetime.now(timezone.utc)
-        if session is None or session["revoked_at"] is not None or session["expires_at"] <= now:
+        if session is None or session.revoked_at is not None or session.expires_at <= now:
             raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Session has been revoked or expired")
     # Re-evaluate membership roles on every request so newly privileged users
     # cannot keep using a previously issued password-only access token.
