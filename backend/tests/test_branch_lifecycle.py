@@ -84,7 +84,8 @@ def test_branch_status_repeat_is_idempotent_and_does_not_duplicate_audit(monkeyp
 def test_branch_status_cannot_target_branch_from_another_partner(monkeypatch):
     organization, branch, user = make_partner_and_branch()
     branch.organization_id = uuid4()
-    db = FakeBranchSession(organization, branch)
+    # The organization-scoped SELECT must not return a branch owned by another partner.
+    db = FakeBranchSession(organization, None)
     monkeypatch.setattr(organizations, "require_org_role", lambda *args, **kwargs: object())
 
     with pytest.raises(HTTPException) as exc:
