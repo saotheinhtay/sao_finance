@@ -1,5 +1,5 @@
 """Invitation workflow tests for branch staff and member onboarding."""
-from uuid import uuid4
+from uuid import UUID, uuid4
 from fastapi.testclient import TestClient
 from app.main import app
 from app.db.session import SessionLocal
@@ -85,5 +85,5 @@ def test_partner_invites_cashier_and_member_with_one_time_acceptance():
 
     with SessionLocal() as db:
         set_tenant_context(db, org_id)
-        member = db.get(Member, __import__("uuid").UUID(member_accept.json()["member_id"]))
+        member = db.get(Member, UUID(member_accept.json()["member_id"]))
         assert member is not None
