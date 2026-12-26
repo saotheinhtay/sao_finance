@@ -101,3 +101,11 @@ The software foundation is implemented in stages, but SAO Finance is not approve
 - [ ] Configure TLS reverse proxy, DNS, host firewall, external secrets, production SMTP, and deployment-specific resource sizing.
 - [ ] Run production-like security, load, backup/restore, and failover drills.
 
+
+## Phase 24 — Role-specific frontend workflow coverage
+- [x] Add Playwright partner-admin coverage for mandatory MFA enrollment and merchant onboarding access.
+- [x] Add Playwright cashier coverage for mandatory MFA enrollment and mock POS payment workflow access.
+- [x] Assert partner admins do not see the holding-only partner creation form and cashiers do not see merchant onboarding.
+- [ ] Verify frontend CI, including browser tests and frontend Docker build.
+- [ ] Add staging-backed browser tests with seeded PostgreSQL/Redis tenants and provider sandbox credentials.
+
