@@ -84,7 +84,7 @@ Target branch: develop
 - [ ] Frontend E2E and role-specific operational workflows.
 - [ ] Real SMTP delivery, domain authentication (SPF/DKIM/DMARC), and recovery communications.
 - [ ] Monitoring, alerting, encrypted offsite backups, and restore drills.
-- [ ] Live MMPay/PromptPay integration and provider certification.
+- [—] MMPay and PromptPay integrations are deferred; exclude provider onboarding, sandbox work, and live certification from the current project milestone.
 - [ ] Legal/compliance authorization, deployment hardening, load tests, and pilot acceptance.
 
 ## Definition of done
@@ -113,9 +113,9 @@ The software foundation is implemented in stages, but SAO Finance is not approve
 ## Phase 25 — Provider adapter contracts and webhook hardening
 - [x] Bind provider-attempt idempotency keys to the original payment intent and reject cross-intent reuse.
 - [x] Cover webhook duplicate replay, event-ID payload mutation, terminal-state conflicts, stale timestamps, and oversized payloads.
-- [x] Add mock adapter contract tests and verify MMPay/PromptPay remain disabled until formally onboarded.
+- [x] Add local mock-adapter contract tests and verify external providers remain disabled.
 - [x] PostgreSQL migrations, backend tests (including adapter/idempotency/webhook cases), and backend Docker build passed (run 52024509739: https://github.com/saotheinhtay/sao_finance/actions/runs/52024509739).
-- [ ] Obtain official provider API specifications, sandbox credentials, and certification before live integration.
+- [—] External payment-provider integrations are deferred from the current delivery scope; no MMPay or PromptPay implementation is planned in this phase.
 
 
 
