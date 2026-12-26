@@ -1,7 +1,15 @@
--- Local development application role. Production credentials must come from a secret manager.
+-- Create the least-privileged API runtime role.
+-- The Compose service injects SAO_APP_PASSWORD from the environment.
+\getenv app_password SAO_APP_PASSWORD
+\if :{?app_password}
+\else
+  \echo 'SAO_APP_PASSWORD must be set for PostgreSQL initialization'
+  \quit 3
+\endif
+
 CREATE ROLE sao_app
   LOGIN
-  PASSWORD 'sao_app_local_password'
+  PASSWORD :'app_password'
   NOSUPERUSER
   NOCREATEDB
   NOCREATEROLE
