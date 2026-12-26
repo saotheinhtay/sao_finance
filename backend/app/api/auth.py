@@ -743,28 +743,6 @@ def list_sessions(
     } for item in sessions]
 
 
-@router.delete("/sessions/{session_id}", status_code=status.HTTP_204_NO_CONTENT)
-def revoke_session(
-    session_id: UUID,
-    db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
-):
-    session = db.scalar(select(RefreshSession).where(
-        RefreshSession.id == session_id,
-        RefreshSession.user_id == current_user.id,
-    ).with_for_update())
-    if not session:
-        raise HTTPException(status_code=404, detail="Session not found")
-    if session.revoked_at is None:
-        session.revoked_at = datetime.now(timezone.utc)
-        db.add(AuditEvent(
-            actor_user_id=current_user.id, action="auth.session.revoked",
-            resource_type="refresh_session", resource_id=str(session.id),
-        ))
-        db.commit()
-    return None
-
-
 @router.delete("/sessions/revoke-others", status_code=status.HTTP_200_OK)
 def revoke_other_sessions(
     request: Request,
@@ -791,6 +769,28 @@ def revoke_other_sessions(
     ))
     db.commit()
     return {"revoked_count": result.rowcount or 0}
+
+
+@router.delete("/sessions/{session_id}", status_code=status.HTTP_204_NO_CONTENT)
+def revoke_session(
+    session_id: UUID,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    session = db.scalar(select(RefreshSession).where(
+        RefreshSession.id == session_id,
+        RefreshSession.user_id == current_user.id,
+    ).with_for_update())
+    if not session:
+        raise HTTPException(status_code=404, detail="Session not found")
+    if session.revoked_at is None:
+        session.revoked_at = datetime.now(timezone.utc)
+        db.add(AuditEvent(
+            actor_user_id=current_user.id, action="auth.session.revoked",
+            resource_type="refresh_session", resource_id=str(session.id),
+        ))
+        db.commit()
+    return None
 
 
 @router.get("/me")
