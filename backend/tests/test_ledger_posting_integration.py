@@ -1,5 +1,5 @@
 """PostgreSQL integration tests for the double-entry ledger."""
-from uuid import uuid4
+from uuid import UUID, uuid4
 import pytest
 from fastapi import HTTPException
 from sqlalchemy import select
@@ -59,7 +59,7 @@ def test_posting_is_balanced_idempotent_and_immutable():
         assert first["id"] == replay["id"]
         assert sum(line["debit_minor"] for line in first["lines"]) == 25000
         assert sum(line["credit_minor"] for line in first["lines"]) == 25000
-        entry = db.get(JournalEntry, first["id"])
+        entry = db.get(JournalEntry, UUID(first["id"]))
         entry.description = "Attempted mutation"
         with pytest.raises(DBAPIError):
             db.commit()
