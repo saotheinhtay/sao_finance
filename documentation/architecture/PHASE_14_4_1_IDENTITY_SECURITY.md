@@ -1,25 +1,26 @@
-# Phase 14.4.1 — Identity context, RLS, and append-only audit events
+# Phase 14.4.1 — Identity context, RLS, audit access, and organization hierarchy
 
 ## Implemented
 
 - Added `app.current_user_id`, populated only after access-token verification and active-user lookup, or after a presented refresh-token hash resolves to an active, unrevoked session.
-- Added `app.current_refresh_token_hash` for the pre-authentication refresh lookup. Before authentication, RLS exposes only the row matching the presented hash. After resolving the owner, refresh rotation and logout are restricted to that user's sessions.
-- Enabled forced RLS on `memberships`. A user can discover their own memberships across organizations; organization-wide membership reads and writes are restricted to the selected organization context.
-- Preserved `/organizations/mine` discovery and partner onboarding/invitation workflows by setting trusted user/tenant context at their respective authorization boundaries.
+- Added `app.current_refresh_token_hash` for pre-authentication refresh lookup. Before authentication, RLS exposes only the row matching the presented hash. After resolving the owner, refresh rotation and logout are restricted to that user's sessions.
+- Enabled forced RLS on `memberships`. A user can discover their own memberships across organizations; other users' membership rows are visible only in the selected organization.
+- Membership inserts, updates, and deletes are scoped to the selected organization. API authorization remains responsible for enforcing the actor's role before changing membership data.
 - Enabled forced RLS on `refresh_sessions`, with owner-scoped inserts, updates, and deletes.
-- Clear tenant, user, refresh-token, invitation, and provider-webhook settings both before a request uses a pooled database connection and when the dependency releases it.
-- Added a PostgreSQL trigger rejecting UPDATE and DELETE on `audit_events`.
-- Changed audit actor and organization foreign keys to RESTRICT so deleting a referenced user or organization cannot mutate an immutable audit row through ON DELETE SET NULL.
-- Added PostgreSQL integration coverage for membership discovery, selected-tenant membership visibility, pre-auth refresh-token lookup, and audit immutability.
+- Enabled forced RLS on `audit_events`. Tenant-attributed events are visible only in the selected organization; global authentication/security events are visible only to their actor. Inserts require the event actor to match the trusted user context and tenant-attributed events to match the selected organization.
+- Kept audit rows append-only with a database trigger. Audit actor and organization foreign keys use RESTRICT so deleting referenced principals cannot rewrite audit history.
+- Added a database hierarchy guard: a parent relationship may only connect a partner organization to a holding organization. A holding organization cannot itself have a parent.
+- Cleared tenant, user, refresh-token, invitation, and provider-webhook settings before a request uses a pooled connection and when the dependency releases it.
+- Added PostgreSQL integration tests for membership discovery, refresh-session isolation, audit visibility and write restrictions, audit immutability, and organization hierarchy boundaries.
 
 ## Remaining
 
-- Audit-event SELECT access is not yet protected by RLS. The table contains global authentication/security events and organization-attributed events; a separate access design is required before enabling it without breaking global event recording.
-- Organization hierarchy authorization still needs dedicated integration coverage, including holding-to-partner provisioning and parent/child boundary cases.
-- Run the complete test suite under the CI NOBYPASSRLS runtime role and remediate any compatibility failures.
+- Expand cross-tenant API authorization integration tests to every tenant-owned resource and all write/approval routes.
+- Add concurrency tests for invitation acceptance, POS idempotency, and settlement approval.
+- Complete an independent security assessment and production database review.
 
 ## Security boundaries
 
-The RLS policies rely on context values set by trusted backend code. These custom PostgreSQL settings are not an independent defense against a compromised application process or a database role that can issue arbitrary SQL and set those values. They are a database-level guard against unscoped queries and tenant-context mistakes. The audit trigger does not protect against privileged DBA/superuser changes or replace external tamper-evident retention.
+The RLS policies rely on context values set by trusted backend code. Custom PostgreSQL settings are not an independent defense against a compromised application process or a database role able to issue arbitrary SQL and set those values. They are a database-level guard against unscoped queries and tenant-context mistakes. Audit triggers do not protect against privileged DBA/superuser changes or replace external tamper-evident retention.
 
 This is incremental hardening, not a penetration test or production security certification.
