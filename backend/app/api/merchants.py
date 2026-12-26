@@ -9,7 +9,7 @@ from app.api.organizations import require_org_role
 from app.db.session import get_db
 from app.models.identity import AuditEvent, Branch, MembershipRole, Organization, OrganizationType, User
 from app.models.merchant import Merchant, MerchantStatus
-from app.schemas.merchant import MerchantCreate
+from app.schemas.merchant import MerchantCreate, MerchantStatusUpdate
 
 router = APIRouter(prefix="/organizations", tags=["merchants"])
 
@@ -75,3 +75,24 @@ def list_merchants(organization_id: UUID, branch_id: UUID | None = None,
         "display_name": row.display_name, "category": row.category,
         "status": row.status.value,
     } for row in rows]
+
+
+
+@router.patch("/{organization_id}/merchants/{merchant_id}/status")
+def update_merchant_status(organization_id: UUID, merchant_id: UUID,
+                           payload: MerchantStatusUpdate,
+                           db: Session = Depends(get_db),
+                           user: User = Depends(get_current_user)):
+    require_org_role(db, user, organization_id, {MembershipRole.PARTNER_ADMIN})
+    merchant = db.scalar(select(Merchant).where(
+        Merchant.id == merchant_id,
+        Merchant.organization_id == organization_id,
+    ).with_for_update())
+    if not merchant:
+        raise HTTPException(status_code=404, detail="Merchant not found")
+    merchant.status = MerchantStatus(payload.status)
+    db.add(AuditEvent(actor_user_id=user.id, organization_id=organization_id,
+                      action="merchant.status.update", resource_type="merchant",
+                      resource_id=str(merchant.id)))
+    db.commit()
+    return {"id": str(merchant.id), "status": merchant.status.value}
