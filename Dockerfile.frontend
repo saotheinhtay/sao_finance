@@ -7,6 +7,6 @@ ARG VITE_API_BASE_URL=http://localhost:8000/api/v1
 ENV VITE_API_BASE_URL=${VITE_API_BASE_URL}
 RUN npm run build
 
-FROM nginxinc/nginx-unprivileged:1.27-alpine
+FROM nginx/nginx-unprivileged:1.31.11-alpine3.24
 COPY --from=build /app/dist /usr/share/nginx/html
 EXPOSE 8080
