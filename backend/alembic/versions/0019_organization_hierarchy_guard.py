@@ -5,7 +5,7 @@ Revises: 0018_audit_event_rls
 """
 from alembic import op
 
-revision = "0019_organization_hierarchy_guard"
+revision = "0019_org_hierarchy"
 down_revision = "0018_audit_event_rls"
 branch_labels = None
 depends_on = None
