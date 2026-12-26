@@ -28,7 +28,7 @@ Restore is destructive and requires explicit confirmation:
 
     CONFIRM_RESTORE=YES BACKUP_FILE=backups/sao_finance_YYYYMMDDTHHMMSSZ.dump bash scripts/restore_database.sh
 
-Restore into a staging environment first. After restoring, verify:
+Restore into a staging environment first. Because forced RLS is enabled, production restores must use a controlled break-glass database administrator role with the required RLS bypass privileges; never grant those privileges to the runtime API role. After restoring, verify:
 - Alembic migration version
 - organization and tenant row counts
 - ledger debit/credit totals by organization and currency
