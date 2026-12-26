@@ -1,6 +1,7 @@
 """PostgreSQL integration test for settlement match and dual-control approval."""
 from datetime import datetime, timedelta, timezone
 from uuid import UUID, uuid4
+from sqlalchemy import select
 from fastapi.testclient import TestClient
 from app.db.session import SessionLocal
 from app.main import app
@@ -11,6 +12,8 @@ from app.models.payment_intent import PaymentIntent, PaymentIntentStatus
 from app.models.provider import PaymentAttempt, ProviderAttemptStatus, ProviderCode
 from app.models.settlement import SettlementBatch, SettlementBatchStatus
 from app.models.ledger import LedgerAccount, LedgerAccountType, JournalEntry
+from app.models.member import Member
+from app.models.loyalty import LoyaltyProgram, PointTransaction, PointTransactionType
 
 client = TestClient(app)
 
@@ -40,10 +43,21 @@ def setup_settlement_case():
                             status=MerchantStatus.ACTIVE)
         db.add(merchant)
         db.flush()
+        member = Member(
+            organization_id=org.id, user_id=importer.id,
+            member_number=f"MEM-{suffix}", phone=None,
+        )
+        program = LoyaltyProgram(
+            organization_id=org.id, name="Settlement Points", currency="MMK",
+            earn_points_per_major_unit=1, is_active=True,
+        )
+        db.add_all([member, program])
+        db.flush()
         intent = PaymentIntent(
             organization_id=org.id, branch_id=branch.id, merchant_id=merchant.id,
             created_by_user_id=importer.id, idempotency_key=f"intent-{suffix}",
-            amount_minor=50000, currency="MMK", status=PaymentIntentStatus.SUCCEEDED,
+            amount_minor=50000, currency="MMK", member_id=member.id,
+            status=PaymentIntentStatus.SUCCEEDED,
             expires_at=datetime.now(timezone.utc) + timedelta(minutes=5),
         )
         db.add(intent)
@@ -106,3 +120,9 @@ def test_settlement_import_match_and_separate_approver():
         assert batch.journal_entry_id is not None
         journal = db.get(JournalEntry, batch.journal_entry_id)
         assert journal is not None
+        earned = db.scalar(select(PointTransaction).where(
+            PointTransaction.organization_id == org_id,
+            PointTransaction.transaction_type == PointTransactionType.EARN,
+        ))
+        assert earned is not None
+        assert earned.points_delta == 50000
