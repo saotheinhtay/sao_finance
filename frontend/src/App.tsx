@@ -10,6 +10,7 @@ type Tab =
   | "members"
   | "merchants"
   | "payments"
+  | "providers"
   | "settlements"
   | "ledger"
   | "commercial"
@@ -39,6 +40,7 @@ const navigation: { id: Tab; label: string; icon: string; group: string }[] = [
   { id: "members", label: "Members", icon: "◎", group: "Network" },
   { id: "merchants", label: "Merchants", icon: "▦", group: "Network" },
   { id: "payments", label: "POS payments", icon: "↗", group: "Operations" },
+  { id: "providers", label: "Providers", icon: "⇆", group: "Operations" },
   { id: "settlements", label: "Settlements", icon: "⇄", group: "Operations" },
   { id: "ledger", label: "Accounting", icon: "▤", group: "Finance" },
   { id: "commercial", label: "Commercial", icon: "◈", group: "Finance" },
@@ -207,6 +209,8 @@ export default function App() {
           result = await api.get(`${root}/members`);
         } else if (tab === "merchants") {
           result = await api.get(`${root}/merchants`);
+        } else if (tab === "providers") {
+          result = await api.get("/providers/capabilities");
         } else if (tab === "settlements") {
           result = await api.get(`${root}/settlements/batches`);
         } else if (tab === "ledger") {
