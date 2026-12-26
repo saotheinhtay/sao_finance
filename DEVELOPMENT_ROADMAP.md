@@ -84,7 +84,7 @@ Target branch: `develop`
 - [x] Add PostgreSQL integration coverage for partner/branch authorization boundaries and cross-tenant member, merchant, and ledger directory access.
 - [ ] Add cross-tenant authorization integration tests for every tenant-owned API resource.
 - [ ] Add property-based tests for ledger balance, idempotency, and currency isolation (implementation committed; CI verification pending).
-- [ ] Complete an identity, audit-event, and tenant RLS policy review.
+- [x] Complete source-level identity, audit-event, and tenant RLS review; remediation findings are documented in PHASE_14_4_IDENTITY_AUDIT_RLS_REVIEW.md.
 - [ ] Run concurrency tests for invitation acceptance, POS idempotency, and settlement approval.
 
 ## Definition of done
