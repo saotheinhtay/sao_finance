@@ -52,7 +52,7 @@ def create_pending_attempt():
         )
         db.add(attempt)
         db.commit()
-        return intent.id, attempt.id, reference
+        return org.id, intent.id, attempt.id, reference
 
 
 def sign(body: bytes, timestamp: str, secret: str) -> str:
@@ -63,7 +63,7 @@ def sign(body: bytes, timestamp: str, secret: str) -> str:
 def test_signed_webhook_is_idempotent_and_does_not_post_ledger(monkeypatch):
     secret = "integration-test-webhook-secret"
     monkeypatch.setattr(settings, "mock_webhook_secret", secret)
-    intent_id, attempt_id, reference = create_pending_attempt()
+    organization_id, intent_id, attempt_id, reference = create_pending_attempt()
     body = json.dumps({
         "event_id": f"evt-{uuid4().hex}",
         "provider_reference": reference,
@@ -89,7 +89,7 @@ def test_signed_webhook_is_idempotent_and_does_not_post_ledger(monkeypatch):
         assert attempt.status == ProviderAttemptStatus.SUCCEEDED
         assert intent.status == PaymentIntentStatus.SUCCEEDED
         # Provider payment success is not settlement and must not create a journal.
-        assert db.query(JournalEntry).count() == 0
+        assert db.query(JournalEntry).filter(JournalEntry.organization_id == organization_id).count() == 0
 
 
 def test_webhook_rejects_invalid_signature(monkeypatch):
