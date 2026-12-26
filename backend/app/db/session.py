@@ -14,8 +14,16 @@ def get_db() -> Generator[Session, None, None]:
     finally:
         try:
             db.rollback()
-            db.execute(text("SELECT set_config('app.current_organization_id', '', false)"))
-            db.execute(text("SELECT set_config('app.current_user_id', '', false)"))
+            for setting in (
+                "app.current_organization_id",
+                "app.current_user_id",
+                "app.current_refresh_token_hash",
+                "app.current_invitation_id",
+            ):
+                db.execute(
+                    text("SELECT set_config(:setting_name, '', false)"),
+                    {"setting_name": setting},
+                )
             db.execute(text("SELECT set_config('app.provider_webhook_mode', 'false', false)"))
             db.commit()
         except Exception:
