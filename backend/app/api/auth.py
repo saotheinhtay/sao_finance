@@ -390,7 +390,7 @@ def refresh(payload: RefreshInput, db: Session = Depends(get_db)):
     now = datetime.now(timezone.utc)
     if not session or session.revoked_at or session.expires_at <= now:
         raise HTTPException(status_code=401, detail="Refresh token is invalid or expired")
-    user = db.get(User, session.user_id)
+    user = db.scalar(select(User).where(User.id == session.user_id).with_for_update())
     if not user or not user.is_active:
         raise HTTPException(status_code=401, detail="User is unavailable")
     set_user_context(db, user.id)
