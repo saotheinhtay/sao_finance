@@ -287,10 +287,11 @@ function Login({
   );
 }
 
-function SecuritySettings({ api, user, onUserUpdate }: {
+function SecuritySettings({ api, user, onUserUpdate, onLogout }: {
   api: ApiClient;
   user: User;
   onUserUpdate: (user: User) => void;
+  onLogout: () => Promise<void>;
 }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -322,7 +323,12 @@ function SecuritySettings({ api, user, onUserUpdate }: {
   async function revokeSession(sessionId: string) {
     setSessionsBusy(true); setSessionMessage("");
     try {
+      const selected = sessions.find((session) => session.id === sessionId);
       await api.delete<void>(`/auth/sessions/${sessionId}`);
+      if (selected?.current) {
+        await onLogout();
+        return;
+      }
       await loadSessions();
       setSessionMessage("The selected session has been revoked.");
     } catch (err) {
@@ -1010,7 +1016,7 @@ export default function App() {
               </div>
             </>
           ) : tab === "security" ? (
-            <SecuritySettings api={api} user={user} onUserUpdate={setUser} />
+            <SecuritySettings api={api} user={user} onUserUpdate={setUser} onLogout={logout} />
           ) : (
             <section className="panel data-panel">
               <div className="panel-heading"><div><span className="eyebrow">{activeItem?.group.toUpperCase()}</span><h3>{activeItem?.label} directory</h3></div><span className="record-count">{loading ? "Loading…" : Array.isArray(data) ? `${data.length} records` : "Live data"}</span></div>
