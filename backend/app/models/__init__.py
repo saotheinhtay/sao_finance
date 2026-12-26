@@ -5,8 +5,9 @@ from app.models.payment_intent import PaymentIntent, PaymentIntentStatus
 from app.models.ledger import JournalEntry, JournalLine, LedgerAccount, LedgerAccountType
 from app.models.provider import PaymentAttempt, ProviderAttemptStatus, ProviderCode, ProviderWebhookEvent
 from app.models.commercial import CommissionRule, OrganizationSubscription, SubscriptionPlan, SubscriptionStatus
+from app.models.settlement import SettlementBatch, SettlementBatchStatus, SettlementLine, SettlementLineStatus
 
 __all__ = [
     "AuditEvent", "Branch", "Membership", "MembershipRole", "Organization",
-    "OrganizationType", "RefreshSession", "User", "Member", "MemberStatus", "Merchant", "MerchantStatus", "PaymentIntent", "PaymentIntentStatus", "JournalEntry", "JournalLine", "LedgerAccount", "LedgerAccountType", "PaymentAttempt", "ProviderAttemptStatus", "ProviderCode", "ProviderWebhookEvent", "CommissionRule", "OrganizationSubscription", "SubscriptionPlan", "SubscriptionStatus",
+    "OrganizationType", "RefreshSession", "User", "Member", "MemberStatus", "Merchant", "MerchantStatus", "PaymentIntent", "PaymentIntentStatus", "JournalEntry", "JournalLine", "LedgerAccount", "LedgerAccountType", "PaymentAttempt", "ProviderAttemptStatus", "ProviderCode", "ProviderWebhookEvent", "CommissionRule", "OrganizationSubscription", "SubscriptionPlan", "SubscriptionStatus", "SettlementBatch", "SettlementBatchStatus", "SettlementLine", "SettlementLineStatus",
 ]
