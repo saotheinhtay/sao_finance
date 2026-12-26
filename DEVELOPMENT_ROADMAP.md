@@ -32,7 +32,13 @@ Target branch: develop
 - [x] Authenticator enrollment with QR code and manual provisioning URI/setup key.
 - [x] Playwright browser test for MFA challenge login and QR enrollment/confirmation.
 - [x] Verify TypeScript build, Playwright browser E2E suite, and frontend Docker build in CI; run 52014539644 succeeded.
-- [ ] Decide and implement mandatory MFA policy for privileged finance roles.
+- [x] Define mandatory MFA policy for privileged finance roles in `documentation/security/PHASE_16_1_PRIVILEGED_MFA_POLICY.md`.
+- [x] Add centralized active-membership role detection and enforce MFA at authenticated API boundaries.
+- [x] Require a purpose-bound, short-lived enrollment challenge for privileged users without MFA; do not issue access/refresh tokens before TOTP confirmation.
+- [x] Enforce the policy on refresh and on existing access tokens after privileged role assignment.
+- [x] Add PostgreSQL integration tests for privileged enrollment, challenge-token rejection, replay, and role-upgrade access blocking.
+- [ ] Verify Phase 16.1 backend CI and review any failures before marking enforcement complete.
+- [ ] Update frontend to distinguish `privileged_enrollment` from ordinary MFA login challenges.
 
 ## Remaining production gates
 - [ ] Independent security assessment and penetration testing.
