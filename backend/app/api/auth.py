@@ -20,7 +20,7 @@ from app.core.config import settings
 from app.core.mfa_policy import user_requires_mfa
 from app.core.mailer import send_email_verification_email, send_password_reset_email
 from app.core.security import (
-    create_access_token, hash_password, hash_refresh_token,
+    create_access_token, decode_access_token_session_id, hash_password, hash_refresh_token,
     verify_password,
 )
 from app.core.tenant import set_user_context, set_refresh_token_context
