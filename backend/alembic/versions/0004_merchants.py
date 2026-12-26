@@ -12,7 +12,7 @@ down_revision = "0003_membership_partial_unique"
 branch_labels = None
 depends_on = None
 
-merchant_status = sa.Enum("pending", "active", "suspended", name="merchant_status")
+merchant_status = postgresql.ENUM("pending", "active", "suspended", name="merchant_status", create_type=False)
 
 
 def upgrade() -> None:
