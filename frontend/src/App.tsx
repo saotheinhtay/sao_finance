@@ -163,7 +163,7 @@ function Login({
           ) : useRecovery ? (
             <label>Recovery code<input autoComplete="one-time-code" value={recoveryCode} onChange={(event) => setRecoveryCode(event.target.value)} placeholder="Enter one unused recovery code" required /></label>
           ) : (
-            <label>Authenticator code<input inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} value={code} onChange={(event) => setCode(event.target.value.replace(/\\D/g, ""))} placeholder="000000" required /></label>
+            <label>Authenticator code<input inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} value={code} onChange={(event) => setCode(event.target.value.replace(/\D/g, ""))} placeholder="000000" required /></label>
           )}
           {error && <div className="error-banner">{error}</div>}
           <button className="primary-button full" type="submit" disabled={busy || (challengeToken ? (useRecovery ? recoveryCode.length < 12 : code.length !== 6) : !email || !password)}>
@@ -265,7 +265,7 @@ function SecuritySettings({ api, user, onUserUpdate }: {
             <div className="secret-value">{enrollment.secret}</div>
             <label>Provisioning URI<input readOnly value={enrollment.provisioning_uri} onFocus={(event) => event.currentTarget.select()} /></label>
             <h4>2. Verify the authenticator</h4>
-            <label>Six-digit code<input inputMode="numeric" pattern="[0-9]{6}" maxLength={6} value={code} onChange={(event) => setCode(event.target.value.replace(/\\D/g, ""))} required /></label>
+            <label>Six-digit code<input inputMode="numeric" pattern="[0-9]{6}" maxLength={6} value={code} onChange={(event) => setCode(event.target.value.replace(/\D/g, ""))} required /></label>
             <button className="primary-button" type="submit" disabled={busy || code.length !== 6}>{busy ? "Verifying…" : "Confirm and enable MFA"} <span>→</span></button>
           </form>
         )}
@@ -274,14 +274,14 @@ function SecuritySettings({ api, user, onUserUpdate }: {
             <div className="security-status-row"><span className="status-symbol">✓</span><div><strong>Authenticator sign-in is active</strong><span>Password login now requires a second factor. Existing refresh sessions were revoked when MFA was enabled.</span></div></div>
             <form className="security-form" onSubmit={(event) => void regenerateCodes(event)}>
               <h4>Regenerate recovery codes</h4>
-              <label>Current authenticator code<input inputMode="numeric" pattern="[0-9]{6}" maxLength={6} value={code} onChange={(event) => setCode(event.target.value.replace(/\\D/g, ""))} required /></label>
+              <label>Current authenticator code<input inputMode="numeric" pattern="[0-9]{6}" maxLength={6} value={code} onChange={(event) => setCode(event.target.value.replace(/\D/g, ""))} required /></label>
               <button className="secondary-button" type="submit" disabled={busy || code.length !== 6}>Replace recovery codes</button>
             </form>
             <form className="security-form" onSubmit={(event) => void disableMfa(event)}>
               <h4>Disable MFA</h4>
               <label>Account password<input type="password" autoComplete="current-password" value={password} onChange={(event) => setPassword(event.target.value)} required /></label>
               {!useRecovery ? (
-                <label>Authenticator code<input inputMode="numeric" pattern="[0-9]{6}" maxLength={6} value={code} onChange={(event) => setCode(event.target.value.replace(/\\D/g, ""))} required /></label>
+                <label>Authenticator code<input inputMode="numeric" pattern="[0-9]{6}" maxLength={6} value={code} onChange={(event) => setCode(event.target.value.replace(/\D/g, ""))} required /></label>
               ) : (
                 <label>Unused recovery code<input value={recoveryCode} onChange={(event) => setRecoveryCode(event.target.value)} required /></label>
               )}
@@ -292,7 +292,7 @@ function SecuritySettings({ api, user, onUserUpdate }: {
         )}
         {codes.length > 0 && (
           <div className="recovery-codes">
-            <div><strong>Save your recovery codes now</strong><button type="button" className="text-button" onClick={() => void navigator.clipboard.writeText(codes.join("\\n"))}>Copy all</button></div>
+            <div><strong>Save your recovery codes now</strong><button type="button" className="text-button" onClick={() => void navigator.clipboard.writeText(codes.join("\n"))}>Copy all</button></div>
             <p>Each code works once. These codes will not be shown again after you leave this screen.</p>
             <ul>{codes.map((item) => <li key={item}>{item}</li>)}</ul>
           </div>
