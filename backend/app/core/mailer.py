@@ -18,7 +18,7 @@ def send_email_verification_email(recipient: str, token: str) -> None:
     message["To"] = recipient
     message.set_content(
         "Welcome to SAO Finance. Verify your email address using this one-time link "
-        f"within 24 hours: {verification_url}\\n\\n"
+        f"within 24 hours: {verification_url}\n\n"
         "If you did not create this account, you can ignore this message."
     )
     message.add_alternative(
