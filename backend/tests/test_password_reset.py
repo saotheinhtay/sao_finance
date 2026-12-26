@@ -6,7 +6,7 @@ from fastapi.testclient import TestClient
 
 from app.api.auth import redis_client
 from app.core.config import settings
-from app.core.security import hash_password, verify_password
+from app.core.security import create_access_token, hash_password, verify_password
 from app.core.tenant import set_user_context
 from app.db.session import SessionLocal
 from app.main import app
@@ -55,6 +55,7 @@ def test_password_reset_is_one_time_and_revokes_existing_sessions(monkeypatch):
         db.add(session)
         db.commit()
         session_id = session.id
+    pre_reset_access_token = create_access_token(user_id)
 
     requested = client.post("/api/v1/auth/password-reset/request", json={"email": email})
     assert requested.status_code == 202
@@ -77,6 +78,9 @@ def test_password_reset_is_one_time_and_revokes_existing_sessions(monkeypatch):
         set_user_context(db, user_id)
         session = db.get(RefreshSession, session_id)
         assert session.revoked_at is not None
+
+    revoked_access = client.get("/api/v1/auth/me", headers={"Authorization": f"Bearer {pre_reset_access_token}"})
+    assert revoked_access.status_code == 401
 
     replay = client.post("/api/v1/auth/password-reset/confirm", json={
         "token": captured["token"], "new_password": "Another-Strong-Password-2026!",
