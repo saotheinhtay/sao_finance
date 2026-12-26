@@ -11,6 +11,10 @@ class Settings(BaseSettings):
     database_url: str = "postgresql+psycopg://sao:sao_local_password@localhost:5432/sao_finance"
     redis_url: str = "redis://localhost:6379/0"
     cors_origins: str = "http://localhost:5173"
+    mock_webhook_secret: str | None = None
+    mmpay_webhook_secret: str | None = None
+    promptpay_webhook_secret: str | None = None
+    webhook_tolerance_seconds: int = 300
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
 
     @property
