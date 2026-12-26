@@ -68,7 +68,8 @@ Target branch: develop
 - [x] Enforce session revocation on authenticated requests so revoked session access tokens fail immediately.
 - [x] Add account-security UI for device review, per-session revocation, and sign-out-other-devices.
 - [x] Add backend and browser E2E coverage for session inventory and revocation.
-- [ ] Verify backend PostgreSQL migrations/tests and backend Docker build in CI.
+- [x] Verify backend PostgreSQL migrations and all backend tests in CI; run 52019310983 test step passed.
+- [ ] Verify backend Docker build in CI (still running).
 - [x] Verify frontend TypeScript build, Playwright E2E, and frontend Docker build in CI; run 52019252162 succeeded.
 
 ## Remaining production gates
