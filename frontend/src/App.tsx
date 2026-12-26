@@ -452,6 +452,19 @@ export default function App() {
           ) : (
             <section className="panel data-panel">
               <div className="panel-heading"><div><span className="eyebrow">{activeItem?.group.toUpperCase()}</span><h3>{activeItem?.label} directory</h3></div><span className="record-count">{loading ? "Loading…" : Array.isArray(data) ? `${data.length} records` : "Live data"}</span></div>
+              {tab === "partners" && organization?.type === "holding" && (
+                <form className="invite-form" onSubmit={(event) => void createPartner(event)}>
+                  <div className="invite-form-heading">
+                    <div><span className="eyebrow">PARTNER ONBOARDING</span><strong>Create partner organization</strong><span>The initial partner administrator must already have a registered SAO Finance account.</span></div>
+                  </div>
+                  <div className="invite-fields partner-fields">
+                    <label>Partner name<input value={partnerName} onChange={(event) => setPartnerName(event.target.value)} placeholder="Partner company name" minLength={2} required /></label>
+                    <label>Partner code<input value={partnerCode} onChange={(event) => setPartnerCode(event.target.value.toUpperCase())} placeholder="PARTNER_001" pattern="[A-Za-z0-9_-]{2,50}" required /></label>
+                    <label>Initial admin user ID<input value={partnerAdminUserId} onChange={(event) => setPartnerAdminUserId(event.target.value)} placeholder="Registered user UUID" required /></label>
+                    <button className="primary-button invite-submit" type="submit" disabled={partnerBusy}>{partnerBusy ? "Creating…" : "Create partner"} <span>→</span></button>
+                  </div>
+                </form>
+              )}
               {tab === "invitations" && (
                 <form className="invite-form" onSubmit={(event) => void createInvitation(event)}>
                   <div className="invite-form-heading">
