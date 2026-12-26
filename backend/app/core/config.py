@@ -28,6 +28,7 @@ class Settings(BaseSettings):
     smtp_use_ssl: bool = False
     frontend_base_url: str = "http://localhost:5173"
     password_reset_rate_limit: int = 5
+    email_verification_rate_limit: int = 5
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
 
     @property
