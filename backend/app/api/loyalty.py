@@ -166,7 +166,7 @@ def redeem_reward(organization_id: UUID, payload: RewardRedeemCreate,
         ))
         if redemption:
             return {"id": str(redemption.id), "voucher_code": redemption.voucher_code,
-                    "status": redemption.status.value, "points_spent": redemption.points_spent if hasattr(redemption, "points_spent") else abs(existing_tx.points_delta)}
+                    "status": redemption.status.value, "points_spent": redemption.points_spent}
         raise HTTPException(status_code=409, detail="Idempotency key was already used")
 
     program = db.scalar(select(LoyaltyProgram).where(
@@ -200,6 +200,7 @@ def redeem_reward(organization_id: UUID, payload: RewardRedeemCreate,
             organization_id=organization_id, program_id=program.id,
             member_id=member.id, reward_id=reward.id,
             point_transaction_id=transaction.id,
+            points_spent=reward.points_cost,
             voucher_code="SAO-" + uuid4().hex[:20].upper(),
             status=RewardRedemptionStatus.ISSUED,
             expires_at=datetime.now(timezone.utc) + timedelta(days=30),
