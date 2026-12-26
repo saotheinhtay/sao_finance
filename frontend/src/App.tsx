@@ -1,5 +1,7 @@
-import { FormEvent, useEffect, useMemo, useState } from "react";
-import { ApiClient, TokenPair } from "./api";
+import { useEffect, useMemo, useState } from "react";
+import type { FormEvent } from "react";
+import { ApiClient } from "./api";
+import type { TokenPair } from "./api";
 import "./styles.css";
 
 type Tab =
