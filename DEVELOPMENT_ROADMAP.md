@@ -144,3 +144,11 @@ The software foundation is implemented in stages, but SAO Finance is not approve
 - [ ] Add SBOM generation, container vulnerability scanning, and signed release artifacts.
 - [ ] Pin third-party GitHub Actions to reviewed full commit SHAs.
 
+
+## Phase 28 — SBOM generation and container vulnerability reports
+- [x] Build backend and frontend images in a dedicated supply-chain workflow.
+- [x] Scan both images for HIGH/CRITICAL OS and library vulnerabilities.
+- [x] Generate a CycloneDX source SBOM and retain scan reports as workflow artifacts.
+- [ ] Verify supply-chain workflow execution and review initial findings.
+- [ ] Add image-specific SBOMs, build provenance, signed images, and a release vulnerability gate.
+
