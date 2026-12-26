@@ -16,3 +16,7 @@ class MemberRead(BaseModel):
     phone: str | None
     status: str
     joined_at: str
+
+
+class MemberStatusUpdate(BaseModel):
+    status: str = Field(pattern=r"^(active|suspended)$")
