@@ -159,6 +159,15 @@ The software foundation is implemented in stages, but SAO Finance is not approve
 
 
 
+## Phase 30 — Member lifecycle management
+
+- [x] Add partner-admin member activation/suspension endpoint with organization-scoped row locks.
+- [x] Atomically synchronize member profile status and organization-level member access.
+- [x] Record member lifecycle audit events and make repeated state updates idempotent.
+- [x] Add backend tests for suspension, access revocation, idempotency, and cross-partner isolation.
+- [x] Add partner dashboard controls and a Playwright member lifecycle workflow.
+- [ ] Extend member enrollment/profile editing, duplicate handling, pagination metadata, and member self-service views.
+
 ## Core platform delivery sequence
 
 The next delivery milestone prioritizes the operating platform in this order. MMPay and PromptPay integrations remain deferred and are excluded from this sequence.
