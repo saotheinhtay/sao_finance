@@ -221,3 +221,70 @@ test("email verification blocks unverified login and activates account through o
   expect(calls).toContain("POST /auth/email-verification/request");
   expect(calls).toContain("POST /auth/email-verification/confirm");
 });
+
+
+test("account security lists devices and revokes a remote session", async ({ page }) => {
+  const calls: string[] = [];
+  const currentId = "current-session-001";
+  const remoteId = "remote-session-002";
+  await page.route("**/api/v1/**", async (route) => {
+    const request = route.request();
+    const path = new URL(request.url()).pathname.replace("/api/v1", "");
+    const method = request.method();
+    calls.push(method + " " + path);
+
+    if (method === "POST" && path === "/auth/login") {
+      return route.fulfill({ json: {
+        access_token: "session-test-access", refresh_token: "session-test-refresh", token_type: "bearer",
+      } });
+    }
+    if (method === "GET" && path === "/auth/me") {
+      return route.fulfill({ json: {
+        id: "user-1", email: "member@example.com", full_name: "Session Member",
+        is_platform_user: false, mfa_enabled: false,
+      } });
+    }
+    if (method === "GET" && path === "/organizations/mine") {
+      return route.fulfill({ json: [{
+        organization_id: "org-1", name: "Partner One", code: "P1",
+        type: "partner", role: "partner_admin", branch_id: null,
+      }] });
+    }
+    if (method === "GET" && path === "/auth/sessions") {
+      return route.fulfill({ json: [
+        {
+          id: currentId, current: true, created_at: "2026-12-27T01:00:00Z",
+          last_used_at: "2026-12-27T02:00:00Z", expires_at: "2027-01-03T01:00:00Z",
+          revoked_at: null, active: true, user_agent: "Chrome on Linux", ip_address: "192.0.2.10",
+        },
+        {
+          id: remoteId, current: false, created_at: "2026-12-26T01:00:00Z",
+          last_used_at: "2026-12-26T02:00:00Z", expires_at: "2027-01-02T01:00:00Z",
+          revoked_at: null, active: true, user_agent: "Firefox on Android", ip_address: "192.0.2.20",
+        },
+      ] });
+    }
+    if (method === "DELETE" && path === `/auth/sessions/${remoteId}`) {
+      return route.fulfill({ status: 204, body: "" });
+    }
+    if (method === "POST" && path === "/auth/logout") {
+      return route.fulfill({ status: 204, body: "" });
+    }
+    return route.fulfill({ json: [] });
+  });
+
+  await page.goto("/");
+  await page.getByLabel("Email address").fill("member@example.com");
+  await page.getByLabel("Password").fill("Session-Test-Password-2026!");
+  await page.getByRole("button", { name: /sign in/i }).click();
+  await expect(page.getByRole("heading", { name: /Good day, Session/ })).toBeVisible();
+
+  await page.getByRole("button", { name: "Account security" }).click();
+  await expect(page.getByRole("heading", { name: "Signed-in sessions" })).toBeVisible();
+  await expect(page.getByText("Chrome on Linux · This device")).toBeVisible();
+  await expect(page.getByText("Firefox on Android")).toBeVisible();
+
+  await page.getByRole("button", { name: "Revoke", exact: true }).click();
+  await expect(page.getByText("The selected session has been revoked.")).toBeVisible();
+  expect(calls).toContain(`DELETE /auth/sessions/${remoteId}`);
+});
