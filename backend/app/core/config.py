@@ -20,6 +20,14 @@ class Settings(BaseSettings):
     login_lockout_attempts: int = 5
     login_lockout_minutes: int = 15
     mfa_encryption_key: str | None = None
+    smtp_host: str | None = None
+    smtp_port: int = 587
+    smtp_username: str | None = None
+    smtp_password: str | None = None
+    smtp_from_email: str | None = None
+    smtp_use_ssl: bool = False
+    frontend_base_url: str = "http://localhost:5173"
+    password_reset_rate_limit: int = 5
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
 
     @property
