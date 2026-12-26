@@ -9,3 +9,10 @@ class MerchantCreate(BaseModel):
     category: str | None = Field(default=None, max_length=80)
     contact_phone: str | None = Field(default=None, max_length=32)
     contact_email: EmailStr | None = None
+
+
+from typing import Literal
+
+
+class MerchantStatusUpdate(BaseModel):
+    status: Literal["active", "suspended"]
