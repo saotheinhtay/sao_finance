@@ -1,5 +1,6 @@
 from fastapi import Depends, HTTPException, status
 from fastapi.security import OAuth2PasswordBearer
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 import jwt
 from app.core.security import decode_access_token_session_id, decode_access_token_with_version
@@ -27,7 +28,7 @@ def get_current_user(token: str = Depends(oauth2_scheme), db: Session = Depends(
     set_user_context(db, user.id)
     if session_id is not None:
         session = db.scalar(
-            __import__("sqlalchemy").select(RefreshSession).where(
+            select(RefreshSession).where(
                 RefreshSession.id == session_id,
                 RefreshSession.user_id == user.id,
             )
