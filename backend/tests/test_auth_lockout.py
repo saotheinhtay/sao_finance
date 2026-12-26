@@ -14,7 +14,7 @@ client = TestClient(app)
 
 def test_login_lockout_and_recovery():
     suffix = uuid4().hex[:10]
-    email = f"lockout-{suffix}@example.test"
+    email = f"lockout-{suffix}@example.com"
     password = "Strong-Test-Password-2026!"
     ip_key = "sao:auth:login:" + hashlib.sha256(b"testclient").hexdigest()
     redis_client.delete(ip_key)
