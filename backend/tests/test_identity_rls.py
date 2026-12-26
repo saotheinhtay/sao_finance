@@ -56,8 +56,9 @@ def test_membership_rls_allows_self_discovery_and_selected_tenant_admin_view():
 
         set_tenant_context(db, org_a.id)
         selected = db.scalars(select(Membership)).all()
-        assert {row.id for row in selected} == {own_a.id, colleague_a.id}
-        assert own_b.id not in {row.id for row in selected}
+        # The actor's own memberships remain discoverable across tenants;
+        # other users' rows are visible only in the selected organization.
+        assert {row.id for row in selected} == {own_a.id, own_b.id, colleague_a.id}
 
 
 def test_refresh_session_rls_limits_pre_auth_lookup_to_presented_hash():
