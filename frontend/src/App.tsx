@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import type { FormEvent } from "react";
+import { QRCodeSVG } from "qrcode.react";
 import { ApiClient } from "./api";
 import type { TokenPair } from "./api";
 import "./styles.css";
@@ -261,7 +262,10 @@ function SecuritySettings({ api, user, onUserUpdate }: {
         {enrollment && (
           <form className="security-form" onSubmit={(event) => void confirmEnrollment(event)}>
             <h4>1. Add SAO Finance to your authenticator</h4>
-            <p>Enter this setup key manually in your authenticator app. Keep it private.</p>
+            <p>Scan this QR code with your authenticator app, or enter the setup key manually. Keep both private.</p>
+            <div className="mfa-qr-code" role="img" aria-label="Authenticator enrollment QR code">
+              <QRCodeSVG value={enrollment.provisioning_uri} size={220} level="M" includeMargin />
+            </div>
             <div className="secret-value">{enrollment.secret}</div>
             <label>Provisioning URI<input readOnly value={enrollment.provisioning_uri} onFocus={(event) => event.currentTarget.select()} /></label>
             <h4>2. Verify the authenticator</h4>
