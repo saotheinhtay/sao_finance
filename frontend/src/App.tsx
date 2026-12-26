@@ -494,6 +494,22 @@ export default function App() {
           ) : (
             <section className="panel data-panel">
               <div className="panel-heading"><div><span className="eyebrow">{activeItem?.group.toUpperCase()}</span><h3>{activeItem?.label} directory</h3></div><span className="record-count">{loading ? "Loading…" : Array.isArray(data) ? `${data.length} records` : "Live data"}</span></div>
+              {tab === "merchants" && (
+                <form className="invite-form" onSubmit={(event) => void createMerchant(event)}>
+                  <div className="invite-form-heading">
+                    <div><span className="eyebrow">MERCHANT ONBOARDING</span><strong>Register a merchant</strong><span>Partner administrators can attach a merchant to an active branch.</span></div>
+                  </div>
+                  <div className="invite-fields">
+                    <label>Branch<select value={merchantBranchId} onChange={(event) => setMerchantBranchId(event.target.value)} required><option value="">Select branch</option>{(((data as DataObject | null)?.branches as DataObject[] | undefined) ?? []).map((branch) => <option key={String(branch.id)} value={String(branch.id)}>{String(branch.name)} · {String(branch.code)}</option>)}</select></label>
+                    <label>Merchant code<input value={merchantCode} onChange={(event) => setMerchantCode(event.target.value.toUpperCase())} placeholder="SHOP_001" pattern="[A-Za-z0-9_-]{2,40}" required /></label>
+                    <label>Display name<input value={merchantName} onChange={(event) => setMerchantName(event.target.value)} placeholder="Merchant name" minLength={2} required /></label>
+                    <label>Category<input value={merchantCategory} onChange={(event) => setMerchantCategory(event.target.value)} placeholder="Retail, grocery…" /></label>
+                    <label>Contact phone<input value={merchantPhone} onChange={(event) => setMerchantPhone(event.target.value)} placeholder="+95…" /></label>
+                    <label>Contact email<input type="email" value={merchantEmail} onChange={(event) => setMerchantEmail(event.target.value)} placeholder="merchant@example.com" /></label>
+                    <button className="primary-button invite-submit" type="submit" disabled={merchantBusy}>{merchantBusy ? "Creating…" : "Register merchant"} <span>→</span></button>
+                  </div>
+                </form>
+              )}
               {tab === "partners" && organization?.type === "holding" && (
                 <form className="invite-form" onSubmit={(event) => void createPartner(event)}>
                   <div className="invite-form-heading">
