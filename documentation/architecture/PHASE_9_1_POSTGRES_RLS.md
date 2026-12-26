@@ -26,6 +26,7 @@ Forced row-level security policies protect:
 - payment attempts (with the signed-webhook lookup exception)
 - commission rules and organization subscriptions
 - settlement batches and settlement lines
+- organization invitations
 - loyalty programs, tiers, rewards, point transactions, and reward redemptions
 
 Tables without a direct organization column use an RLS policy through their parent tenant-owned row (journal lines, settlement lines, loyalty tiers, and reward definitions).
