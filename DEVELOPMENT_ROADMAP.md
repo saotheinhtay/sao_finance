@@ -81,6 +81,7 @@ Target branch: `develop`
 
 ## Phase 14 — Security and financial integrity hardening
 - [x] Enforce that branch-scoped memberships reference a branch belonging to the same organization at the database level.
+- [x] Add PostgreSQL integration coverage for partner/branch authorization boundaries and cross-tenant member, merchant, and ledger directory access.
 - [ ] Add cross-tenant authorization integration tests for every tenant-owned API resource.
 - [ ] Add property-based tests for ledger balance, idempotency, and currency isolation.
 - [ ] Complete an identity, audit-event, and tenant RLS policy review.
