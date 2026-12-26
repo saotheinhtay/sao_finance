@@ -112,3 +112,22 @@ def create_payment_intent(organization_id: UUID, branch_id: UUID,
             return _response(winner)
         raise HTTPException(status_code=409, detail="Idempotency key has already been used")
     return _response(intent)
+
+
+
+@router.get("/{organization_id}/branches/{branch_id}/payment-intents")
+def list_payment_intents(organization_id: UUID, branch_id: UUID,
+                         limit: int = 50, offset: int = 0,
+                         db: Session = Depends(get_db),
+                         user: User = Depends(get_current_user)):
+    if limit < 1 or limit > 100 or offset < 0:
+        raise HTTPException(status_code=422, detail="Invalid pagination parameters")
+    require_branch_role(
+        db, user, organization_id, branch_id,
+        {MembershipRole.CASHIER, MembershipRole.BRANCH_MANAGER},
+    )
+    intents = db.scalars(select(PaymentIntent).where(
+        PaymentIntent.organization_id == organization_id,
+        PaymentIntent.branch_id == branch_id,
+    ).order_by(PaymentIntent.created_at.desc()).limit(limit).offset(offset)).all()
+    return [_response(intent) for intent in intents]
