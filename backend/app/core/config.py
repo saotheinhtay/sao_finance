@@ -6,6 +6,8 @@ class Settings(BaseSettings):
     app_env: str = "development"
     api_v1_prefix: str = "/api/v1"
     secret_key: str = "change-this-development-secret"
+    access_token_minutes: int = 15
+    refresh_token_days: int = 30
     database_url: str = "postgresql+psycopg://sao:sao_local_password@localhost:5432/sao_finance"
     redis_url: str = "redis://localhost:6379/0"
     cors_origins: str = "http://localhost:5173"
