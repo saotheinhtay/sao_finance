@@ -67,6 +67,25 @@ def my_organizations(db: Session = Depends(get_db), user: User = Depends(get_cur
              "branch_id": str(membership.branch_id) if membership.branch_id else None}
             for membership, org in rows]
 
+@router.get("/partners")
+def list_partners(db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    holding_ids = db.scalars(select(Membership.organization_id).where(
+        Membership.user_id == user.id,
+        Membership.branch_id.is_(None),
+        Membership.is_active.is_(True),
+        Membership.role == MembershipRole.SUPER_ADMIN,
+    )).all()
+    if not holding_ids:
+        raise HTTPException(status_code=403, detail="Holding super-admin access required")
+    partners = db.scalars(select(Organization).where(
+        Organization.parent_id.in_(holding_ids),
+        Organization.organization_type == OrganizationType.PARTNER,
+        Organization.is_active.is_(True),
+    ).order_by(Organization.name)).all()
+    return [{"id": str(org.id), "name": org.name, "code": org.code,
+             "type": org.organization_type.value} for org in partners]
+
+
 @router.post("/partners", status_code=status.HTTP_201_CREATED)
 def create_partner(payload: PartnerCreate, db: Session = Depends(get_db),
                    user: User = Depends(get_current_user)):
