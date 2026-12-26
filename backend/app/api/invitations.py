@@ -42,12 +42,23 @@ def create_invitation(organization_id: UUID, payload: InvitationCreate,
         if not branch:
             raise HTTPException(status_code=404, detail="Active branch not found in this partner")
     email = str(payload.email).lower()
+    now = datetime.now(timezone.utc)
+    expired = db.scalars(select(OrganizationInvitation).where(
+        OrganizationInvitation.organization_id == organization_id,
+        OrganizationInvitation.email == email,
+        OrganizationInvitation.accepted_at.is_(None),
+        OrganizationInvitation.revoked_at.is_(None),
+        OrganizationInvitation.expires_at <= now,
+    )).all()
+    for row in expired:
+        row.revoked_at = now
+    if expired:
+        db.flush()
     pending = db.scalar(select(OrganizationInvitation.id).where(
         OrganizationInvitation.organization_id == organization_id,
         OrganizationInvitation.email == email,
         OrganizationInvitation.accepted_at.is_(None),
         OrganizationInvitation.revoked_at.is_(None),
-        OrganizationInvitation.expires_at > datetime.now(timezone.utc),
     ))
     if pending:
         raise HTTPException(status_code=409, detail="A pending invitation already exists for this email")
