@@ -5,7 +5,7 @@ class Settings(BaseSettings):
     app_name: str = "SAO Finance API"
     app_env: str = "development"
     api_v1_prefix: str = "/api/v1"
-    secret_key: str = "change-this-development-secret"
+    secret_key: str = "local-development-only-secret-change-before-deploy"
     access_token_minutes: int = 15
     refresh_token_days: int = 30
     database_url: str = "postgresql+psycopg://sao:sao_local_password@localhost:5432/sao_finance"
