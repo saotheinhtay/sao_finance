@@ -46,5 +46,3 @@ def test_audit_events_reject_update_and_delete():
         persisted = db.get(AuditEvent, event_id)
         assert persisted is not None
         assert persisted.action == "test.append_only"
-        db.delete(user)
-        db.commit()
