@@ -11,7 +11,7 @@ from app.models.identity import (
     AuditEvent, Branch, Membership, MembershipRole, Organization,
     OrganizationType, User,
 )
-from app.schemas.organization import BranchCreate, MembershipCreate, PartnerCreate
+from app.schemas.organization import BranchCreate, BranchStatusUpdate, MembershipCreate, PartnerCreate
 
 router = APIRouter(prefix="/organizations", tags=["organizations"])
 
@@ -186,3 +186,57 @@ def list_branches(organization_id: UUID, db: Session = Depends(get_db),
     ).order_by(Branch.name)).all()
     return [{"id": str(branch.id), "name": branch.name, "code": branch.code}
             for branch in branches]
+
+
+@router.patch("/{organization_id}/branches/{branch_id}/status")
+def update_branch_status(
+    organization_id: UUID,
+    branch_id: UUID,
+    payload: BranchStatusUpdate,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    """Activate or deactivate a partner branch with an auditable state transition."""
+    require_org_role(db, user, organization_id, {MembershipRole.PARTNER_ADMIN})
+    organization = db.get(Organization, organization_id)
+    if (
+        not organization
+        or organization.organization_type != OrganizationType.PARTNER
+        or not organization.is_active
+    ):
+        raise HTTPException(status_code=404, detail="Active partner organization not found")
+
+    branch = db.scalar(
+        select(Branch)
+        .where(
+            Branch.id == branch_id,
+            Branch.organization_id == organization_id,
+        )
+        .with_for_update()
+    )
+    if not branch:
+        raise HTTPException(status_code=404, detail="Branch not found")
+
+    if branch.is_active != payload.is_active:
+        previous_state = branch.is_active
+        branch.is_active = payload.is_active
+        _audit(
+            db,
+            user,
+            organization_id,
+            "organization.branch.activate" if payload.is_active else "organization.branch.deactivate",
+            "branch",
+            branch.id,
+        )
+        db.commit()
+    else:
+        previous_state = branch.is_active
+
+    return {
+        "id": str(branch.id),
+        "organization_id": str(organization_id),
+        "name": branch.name,
+        "code": branch.code,
+        "is_active": branch.is_active,
+        "changed": previous_state != branch.is_active,
+    }
