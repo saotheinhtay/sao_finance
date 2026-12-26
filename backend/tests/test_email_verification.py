@@ -13,6 +13,11 @@ from app.models.identity import User
 client = TestClient(app)
 
 
+def _clear_login_limit():
+    key = "sao:auth:login:" + hashlib.sha256(b"testclient").hexdigest()
+    redis_client.delete(key)
+
+
 def _verification_rate_keys(email: str):
     ip = hashlib.sha256(b"testclient").hexdigest()
     address = hashlib.sha256(email.encode()).hexdigest()
@@ -47,6 +52,7 @@ def test_registration_requires_one_time_email_verification(monkeypatch):
         assert user.email_verified is False
         user_id = user.id
 
+    _clear_login_limit()
     login = client.post("/api/v1/auth/login", json={
         "email": email, "password": "Strong-Verification-Password-2026!",
     })
@@ -62,6 +68,7 @@ def test_registration_requires_one_time_email_verification(monkeypatch):
         assert user.email_verified is True
         assert user.email_verified_at is not None
 
+    _clear_login_limit()
     login_after_verification = client.post("/api/v1/auth/login", json={
         "email": email, "password": "Strong-Verification-Password-2026!",
     })
