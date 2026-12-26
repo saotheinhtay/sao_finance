@@ -8,7 +8,8 @@
 ## Phase 2 — Identity and tenancy
 - Initial identity/tenancy schema, password hashing, JWT access tokens, rotating refresh sessions, and authentication endpoints.
 - Membership-scoped role foundation, organization membership listing, and authentication audit events.
-- Remaining: partner/branch administration, comprehensive tenant-isolation tests, invitations, MFA, rate limiting, and security hardening.
+- Added holding-super-admin partner provisioning, partner-admin branch management, constrained operational membership assignment, and scoped authorization helpers.
+- Remaining: bootstrap procedure for the first holding super-admin, comprehensive endpoint-level cross-tenant tests, invitations, MFA, rate limiting, and security hardening.
 
 ## Phase 3 — Members, merchants, and POS
 - Member registration and profiles.
