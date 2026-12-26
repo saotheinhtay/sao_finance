@@ -1,0 +1,94 @@
+"""PostgreSQL integration test for settlement match and dual-control approval."""
+from datetime import datetime, timedelta, timezone
+from uuid import uuid4
+from fastapi.testclient import TestClient
+from app.db.session import SessionLocal
+from app.main import app
+from app.core.security import create_access_token
+from app.models.identity import Organization, OrganizationType, User, Membership, MembershipRole, Branch
+from app.models.merchant import Merchant, MerchantStatus
+from app.models.payment_intent import PaymentIntent, PaymentIntentStatus
+from app.models.provider import PaymentAttempt, ProviderAttemptStatus, ProviderCode
+from app.models.settlement import SettlementBatch, SettlementBatchStatus
+
+client = TestClient(app)
+
+
+def setup_settlement_case():
+    suffix = uuid4().hex[:10]
+    with SessionLocal() as db:
+        org = Organization(organization_type=OrganizationType.PARTNER,
+                           name="Settlement Partner", code=f"SET-{suffix.upper()}")
+        importer = User(email=f"import-{suffix}@example.test", full_name="Importer",
+                        password_hash="not-used")
+        approver = User(email=f"approve-{suffix}@example.test", full_name="Approver",
+                        password_hash="not-used")
+        db.add_all([org, importer, approver])
+        db.flush()
+        db.add_all([
+            Membership(user_id=importer.id, organization_id=org.id,
+                       role=MembershipRole.FINANCE_DIRECTOR),
+            Membership(user_id=approver.id, organization_id=org.id,
+                       role=MembershipRole.FINANCE_DIRECTOR),
+        ])
+        branch = Branch(organization_id=org.id, name="Settlement Branch", code="MAIN")
+        db.add(branch)
+        db.flush()
+        merchant = Merchant(organization_id=org.id, branch_id=branch.id,
+                            merchant_code="SET-MERCHANT", display_name="Settlement Merchant",
+                            status=MerchantStatus.ACTIVE)
+        db.add(merchant)
+        db.flush()
+        intent = PaymentIntent(
+            organization_id=org.id, branch_id=branch.id, merchant_id=merchant.id,
+            created_by_user_id=importer.id, idempotency_key=f"intent-{suffix}",
+            amount_minor=50000, currency="MMK", status=PaymentIntentStatus.SUCCEEDED,
+            expires_at=datetime.now(timezone.utc) + timedelta(minutes=5),
+        )
+        db.add(intent)
+        db.flush()
+        attempt = PaymentAttempt(
+            organization_id=org.id, payment_intent_id=intent.id,
+            provider=ProviderCode.MOCK, provider_reference=f"provider-{suffix}",
+            attempt_number=1, idempotency_key=f"attempt-{suffix}",
+            status=ProviderAttemptStatus.SUCCEEDED,
+        )
+        db.add(attempt)
+        db.commit()
+        return org.id, importer.id, approver.id, attempt.id, f"provider-{suffix}"
+
+
+def test_settlement_import_match_and_separate_approver():
+    org_id, importer_id, approver_id, attempt_id, provider_ref = setup_settlement_case()
+    importer_token = create_access_token(importer_id)
+    approver_token = create_access_token(approver_id)
+    statement_ref = f"statement-{uuid4().hex}"
+    payload = {
+        "provider": "mock",
+        "statement_reference": statement_ref,
+        "currency": "MMK",
+        "statement_date": datetime.now(timezone.utc).isoformat(),
+        "lines": [{"provider_reference": provider_ref, "amount_minor": 50000}],
+    }
+    imported = client.post(
+        f"/api/v1/organizations/{org_id}/settlements/batches",
+        json=payload,
+        headers={"Authorization": f"Bearer {importer_token}"},
+    )
+    assert imported.status_code == 201
+    batch_id = imported.json()["id"]
+    assert imported.json()["status"] == "matched"
+    assert imported.json()["lines"][0]["status"] == "matched"
+
+    approved = client.post(
+        f"/api/v1/organizations/{org_id}/settlements/batches/{batch_id}/approve",
+        headers={"Authorization": f"Bearer {approver_token}"},
+    )
+    assert approved.status_code == 200
+    assert approved.json()["status"] == "approved"
+
+    with SessionLocal() as db:
+        attempt = db.get(PaymentAttempt, attempt_id)
+        batch = db.get(SettlementBatch, uuid.UUID(batch_id))
+        assert attempt.status == ProviderAttemptStatus.SETTLED
+        assert batch.status == SettlementBatchStatus.APPROVED
