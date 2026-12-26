@@ -37,8 +37,8 @@ Target branch: develop
 - [x] Require a purpose-bound, short-lived enrollment challenge for privileged users without MFA; do not issue access/refresh tokens before TOTP confirmation.
 - [x] Enforce the policy on refresh and on existing access tokens after privileged role assignment.
 - [x] Add PostgreSQL integration tests for privileged enrollment, challenge-token rejection, replay, and role-upgrade access blocking.
-- [ ] Verify Phase 16.1 backend CI and review any failures before marking enforcement complete.
-- [ ] Update frontend to distinguish `privileged_enrollment` from ordinary MFA login challenges.
+- [x] Verify Phase 16.1 backend CI, resolve test-fixture and TOTP validation issues, and confirm migrations, PostgreSQL tests, and backend Docker build; run 52015647914 succeeded.
+- [x] Update frontend to distinguish `privileged_enrollment` from ordinary MFA login challenges; add QR enrollment, TOTP confirmation, one-time recovery-code display, and a browser E2E test. Frontend CI run 52015614670 succeeded.
 
 ## Remaining production gates
 - [ ] Independent security assessment and penetration testing.
