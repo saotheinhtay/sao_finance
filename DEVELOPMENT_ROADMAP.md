@@ -132,6 +132,6 @@ The software foundation is implemented in stages, but SAO Finance is not approve
 - [x] Return HTTP 429 with Retry-After; fail closed with HTTP 503 if Redis is unavailable.
 - [x] Preserve idempotent retries without consuming a new-operation allowance.
 - [x] Add unit coverage for thresholds, expiry metadata, Redis failure, and invalid limits.
-- [ ] Verify backend CI with rate-limit and payment integration tests.
+- [x] PostgreSQL migrations, full backend tests (including rate-limit and payment integration cases), and backend Docker build passed (run 52024797109: https://github.com/saotheinhtay/sao_finance/actions/runs/52024797109).
 - [ ] Tune production limits from measured traffic and define monitored operational thresholds.
 
