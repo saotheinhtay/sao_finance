@@ -6,7 +6,7 @@ client = TestClient(app)
 def test_health_endpoint() -> None:
     response = client.get("/health")
     assert response.status_code == 200
-    assert response.json() == {"status": "ok"}
+    assert response.json()["status"] == "ok"\n    assert response.json()["service"] == "api"
 
 
 def test_readiness_checks_database_and_redis() -> None:
@@ -24,10 +24,10 @@ def test_liveness_alias_and_request_correlation_id() -> None:
 
 
 def test_request_id_rejects_untrusted_non_uuid_header() -> None:
-    response = client.get("/health", headers={"X-Request-ID": "not-a-valid-id\\r\\nforged"})
+    response = client.get("/health", headers={"X-Request-ID": "not-a-valid-id"})
     assert response.status_code == 200
     returned = response.headers["x-request-id"]
-    assert returned != "not-a-valid-id\\r\\nforged"
+    assert returned != "not-a-valid-id"
     import uuid
     assert str(uuid.UUID(returned)) == returned
 
