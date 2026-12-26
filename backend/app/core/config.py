@@ -8,7 +8,8 @@ class Settings(BaseSettings):
     secret_key: str = "local-development-only-secret-change-before-deploy"
     access_token_minutes: int = 15
     refresh_token_days: int = 30
-    database_url: str = "postgresql+psycopg://sao:sao_local_password@localhost:5432/sao_finance"
+    database_url: str = "postgresql+psycopg://sao_app:sao_app_local_password@localhost:5432/sao_finance"
+    migration_database_url: str | None = None
     redis_url: str = "redis://localhost:6379/0"
     cors_origins: str = "http://localhost:5173"
     mock_webhook_secret: str | None = None
