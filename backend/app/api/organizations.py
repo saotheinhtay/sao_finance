@@ -182,9 +182,10 @@ def list_branches(organization_id: UUID, db: Session = Depends(get_db),
         MembershipRole.PARTNER_ADMIN,
     })
     branches = db.scalars(select(Branch).where(
-        Branch.organization_id == organization_id, Branch.is_active.is_(True)
+        Branch.organization_id == organization_id
     ).order_by(Branch.name)).all()
-    return [{"id": str(branch.id), "name": branch.name, "code": branch.code}
+    return [{"id": str(branch.id), "name": branch.name, "code": branch.code,
+             "is_active": branch.is_active}
             for branch in branches]
 
 
