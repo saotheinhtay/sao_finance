@@ -104,12 +104,14 @@ def upgrade() -> None:
         sa.Column("member_id", postgresql.UUID(as_uuid=True), sa.ForeignKey("members.id", ondelete="RESTRICT"), nullable=False),
         sa.Column("reward_id", postgresql.UUID(as_uuid=True), sa.ForeignKey("reward_definitions.id", ondelete="RESTRICT"), nullable=False),
         sa.Column("point_transaction_id", postgresql.UUID(as_uuid=True), sa.ForeignKey("point_transactions.id", ondelete="RESTRICT"), nullable=False),
+        sa.Column("points_spent", sa.BigInteger(), nullable=False),
         sa.Column("voucher_code", sa.String(40), nullable=False, unique=True),
         sa.Column("status", redemption_status, nullable=False, server_default="issued"),
         sa.Column("expires_at", sa.DateTime(timezone=True), nullable=False),
         sa.Column("redeemed_at", sa.DateTime(timezone=True), nullable=True),
         sa.Column("created_at", sa.DateTime(timezone=True), nullable=False),
         sa.UniqueConstraint("point_transaction_id", name="uq_reward_redemption_point_transaction"),
+        sa.CheckConstraint("points_spent > 0", name="ck_reward_redemption_points_spent"),
     )
     op.create_index("ix_reward_redemptions_organization_id", "reward_redemptions", ["organization_id"])
     op.create_index("ix_reward_redemptions_member_id", "reward_redemptions", ["member_id"])
