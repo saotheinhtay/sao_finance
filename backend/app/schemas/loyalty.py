@@ -31,3 +31,7 @@ class RewardRedeemCreate(BaseModel):
     program_id: UUID
     reward_id: UUID
     idempotency_key: str = Field(min_length=16, max_length=128, pattern=r"^[A-Za-z0-9._:-]+$")
+
+
+class VoucherApplyRequest(BaseModel):
+    payment_intent_id: UUID
