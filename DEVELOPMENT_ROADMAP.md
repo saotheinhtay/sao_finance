@@ -40,6 +40,16 @@ Target branch: develop
 - [x] Verify Phase 16.1 backend CI, resolve test-fixture and TOTP validation issues, and confirm migrations, PostgreSQL tests, and backend Docker build; run 52015647914 succeeded.
 - [x] Update frontend to distinguish `privileged_enrollment` from ordinary MFA login challenges; add QR enrollment, TOTP confirmation, one-time recovery-code display, and a browser E2E test. Frontend CI run 52015614670 succeeded.
 
+## Phase 17 — Password recovery
+- [x] Add SMTP configuration and secure reset-link email delivery.
+- [x] Add rate-limited, enumeration-resistant password-reset request endpoint.
+- [x] Store only token digests in Redis; enforce 15-minute expiry and atomic one-time consumption.
+- [x] Revoke refresh sessions and increment user access-token version after reset.
+- [x] Reject access JWTs with stale token versions on every authenticated request.
+- [x] Add password-reset UI and Playwright browser coverage.
+- [x] Add PostgreSQL integration coverage for one-time reset, password replacement, session revocation, and replay rejection.
+- [ ] Verify Phase 17 backend/frontend CI before marking this phase validated.
+
 ## Remaining production gates
 - [ ] Independent security assessment and penetration testing.
 - [ ] Frontend E2E and role-specific operational workflows.
