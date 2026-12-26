@@ -28,7 +28,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
       - name: Build backend image
         run: docker build -f Dockerfile.backend -t sao-finance-api:security-scan .
       - name: Build frontend image
