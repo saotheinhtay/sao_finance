@@ -20,6 +20,7 @@ _ALERTS = {
     "mfa_enabled": "Multi-factor authentication enabled",
     "mfa_disabled": "Multi-factor authentication disabled",
     "mfa_recovery_codes_rotated": "MFA recovery codes changed",
+    "email_verified": "Email address verified",
     "repeated_failed_login": "Repeated failed sign-in attempts",
 }
 
