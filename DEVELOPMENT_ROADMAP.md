@@ -69,7 +69,7 @@ Target branch: develop
 - [x] Add account-security UI for device review, per-session revocation, and sign-out-other-devices.
 - [x] Add backend and browser E2E coverage for session inventory and revocation.
 - [ ] Verify backend PostgreSQL migrations/tests and backend Docker build in CI.
-- [ ] Verify frontend TypeScript build, Playwright E2E, and frontend Docker build in CI.
+- [x] Verify frontend TypeScript build, Playwright E2E, and frontend Docker build in CI; run 52019252162 succeeded.
 
 ## Remaining production gates
 - [ ] Independent security assessment and penetration testing.
