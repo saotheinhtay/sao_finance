@@ -7,11 +7,40 @@ from hypothesis import given, settings, strategies as st
 
 from app.core.tenant import set_tenant_context
 from app.db.session import SessionLocal
-from app.models.identity import User
+from app.models.identity import Organization, OrganizationType, User
+from app.models.ledger import LedgerAccount, LedgerAccountType
 from app.schemas.ledger import JournalEntryCreate, JournalLineCreate
 from app.services.ledger import post_journal_entry
 
-from tests.test_ledger_posting_integration import make_ledger_fixture
+def make_ledger_fixture():
+    suffix = uuid4().hex[:12].upper()
+    with SessionLocal() as db:
+        organization = Organization(
+            organization_type=OrganizationType.HOLDING,
+            name="Property Test Holding",
+            code=f"PROP-{suffix}",
+        )
+        user = User(
+            email=f"ledger-property-{suffix.lower()}@example.test",
+            full_name="Ledger Property Test",
+            password_hash="unused",
+        )
+        db.add_all([organization, user])
+        db.flush()
+        set_tenant_context(db, organization.id)
+        debit = LedgerAccount(
+            organization_id=organization.id, code="CASH", name="Cash",
+            account_type=LedgerAccountType.ASSET, currency="MMK",
+        )
+        credit = LedgerAccount(
+            organization_id=organization.id, code="REVENUE", name="Revenue",
+            account_type=LedgerAccountType.REVENUE, currency="MMK",
+        )
+        db.add_all([debit, credit])
+        db.commit()
+        return organization.id, user.id, debit.id, credit.id
+
+
 
 
 AMOUNTS = st.integers(min_value=1, max_value=10**9)
