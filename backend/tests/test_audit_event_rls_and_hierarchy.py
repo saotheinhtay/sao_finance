@@ -1,5 +1,5 @@
 """Audit-event RLS and organization hierarchy integration tests."""
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 import pytest
 from fastapi import HTTPException
