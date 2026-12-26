@@ -18,6 +18,8 @@ on:
       - "scripts/**"
       - "Dockerfile.backend"
       - "docker-compose.yml"
+      - "docker-compose.production.yml"
+      - ".env.production.example"
       - "docker/postgres/init/**"
       - ".env.example"
       - ".github/workflows/backend-ci.yml"
