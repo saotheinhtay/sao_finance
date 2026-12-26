@@ -121,14 +121,22 @@ def _consume_mfa_factor(
     return "totp"
 
 
-def _issue_tokens(user: User, db: Session) -> "TokenOutput":
+def _issue_tokens(user: User, db: Session, request: Request) -> "TokenOutput":
     refresh = secrets.token_urlsafe(48)
+    now = datetime.now(timezone.utc)
+    session_id = uuid4()
     session = RefreshSession(
-        user_id=user.id, token_hash=hash_refresh_token(refresh),
-        expires_at=datetime.now(timezone.utc) + timedelta(days=settings.refresh_token_days),
+        id=session_id, user_id=user.id, token_hash=hash_refresh_token(refresh),
+        expires_at=now + timedelta(days=settings.refresh_token_days),
+        user_agent=(request.headers.get("user-agent") or "")[:512] or None,
+        ip_address=(request.client.host if request.client else None),
+        last_used_at=now,
     )
     db.add(session)
-    return TokenOutput(access_token=create_access_token(user.id, user.auth_token_version), refresh_token=refresh)
+    return TokenOutput(
+        access_token=create_access_token(user.id, user.auth_token_version, session_id),
+        refresh_token=refresh,
+    )
 
 
 def _enforce_mfa_attempt_limit(user_id: UUID) -> None:
@@ -476,7 +484,7 @@ def login(payload: LoginInput, request: Request, db: Session = Depends(get_db)):
         db.commit()
         return LoginOutput(mfa_required=True, mfa_challenge_token=_create_mfa_challenge(user, "privileged_enrollment"), mfa_challenge_purpose="privileged_enrollment")
     user.last_login_at = now
-    tokens = _issue_tokens(user, db)
+    tokens = _issue_tokens(user, db, request)
     db.add(AuditEvent(actor_user_id=user.id, action="auth.login", resource_type="user", resource_id=str(user.id)))
     db.commit()
     return LoginOutput(**tokens.model_dump())
