@@ -39,20 +39,19 @@ class SubscriptionPlan(Base):
     )
 
 
-class MerchantSubscription(Base):
-    __tablename__ = "merchant_subscriptions"
+class OrganizationSubscription(Base):
+    __tablename__ = "organization_subscriptions"
     __table_args__ = (
         Index(
-            "uq_merchant_subscription_open",
-            "merchant_id",
+            "uq_organization_subscription_open",
+            "organization_id",
             unique=True,
             postgresql_where=text("status IN ('pending', 'trialing', 'active', 'past_due')"),
         ),
-        Index("ix_merchant_subscriptions_org_status", "organization_id", "status"),
+        Index("ix_organization_subscriptions_org_status", "organization_id", "status"),
     )
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     organization_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("organizations.id", ondelete="RESTRICT"), nullable=False, index=True)
-    merchant_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("merchants.id", ondelete="RESTRICT"), nullable=False, index=True)
     plan_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("subscription_plans.id", ondelete="RESTRICT"), nullable=False)
     status: Mapped[SubscriptionStatus] = mapped_column(Enum(SubscriptionStatus, name="subscription_status", values_callable=lambda items: [item.value for item in items]), nullable=False, default=SubscriptionStatus.PENDING)
     current_period_start: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
