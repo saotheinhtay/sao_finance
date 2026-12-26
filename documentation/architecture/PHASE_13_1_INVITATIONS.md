@@ -29,3 +29,5 @@ Invitation records are tenant-scoped by forced PostgreSQL RLS. Membership unique
 ## Security boundary
 
 Partner admins cannot invite partner admins, finance directors, auditors, or super-admins. Privileged roles must be granted through controlled holding-company administration. Raw invitation tokens must be delivered through an approved secure channel and never written to logs.
+
+The React dashboard exposes the invitation directory and create-invitation form for partner admins. The one-time raw token is displayed once in the current view and can be copied for secure manual delivery.
