@@ -1,0 +1,13 @@
+"""Transaction-safe tenant context for PostgreSQL row-level security."""
+from uuid import UUID
+from sqlalchemy import text
+from sqlalchemy.orm import Session
+
+
+def set_tenant_context(db: Session, organization_id: UUID) -> None:
+    # Session-level so it survives service commits within one request.
+    # get_db resets it before returning the connection to the pool.
+    db.execute(
+        text("SELECT set_config('app.current_organization_id', :organization_id, false)"),
+        {"organization_id": str(organization_id)},
+    )
