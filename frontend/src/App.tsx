@@ -15,7 +15,8 @@ type Tab =
   | "settlements"
   | "ledger"
   | "commercial"
-  | "loyalty";
+  | "loyalty"
+  | "security";
 
 type Organization = {
   organization_id: string;
@@ -31,6 +32,15 @@ type User = {
   email: string;
   full_name: string;
   is_platform_user: boolean;
+  mfa_enabled: boolean;
+};
+
+type LoginResponse = {
+  access_token?: string | null;
+  refresh_token?: string | null;
+  token_type?: string;
+  mfa_required?: boolean;
+  mfa_challenge_token?: string | null;
 };
 
 type DataObject = Record<string, unknown>;
@@ -47,6 +57,7 @@ const navigation: { id: Tab; label: string; icon: string; group: string }[] = [
   { id: "ledger", label: "Accounting", icon: "▤", group: "Finance" },
   { id: "commercial", label: "Commercial", icon: "◈", group: "Finance" },
   { id: "loyalty", label: "Loyalty", icon: "✧", group: "Engagement" },
+  { id: "security", label: "Account security", icon: "⌑", group: "Account" },
 ];
 
 const apiBase = import.meta.env.VITE_API_BASE_URL || "http://localhost:8000/api/v1";
@@ -107,12 +118,25 @@ function DataView({ data }: { data: unknown }) {
   return <div className="empty-state"><strong>No data available</strong></div>;
 }
 
-function Login({ onLogin, error, busy }: { onLogin: (email: string, password: string) => void; error: string; busy: boolean }) {
+function Login({
+  onLogin, onVerifyMfa, onCancelMfa, challengeToken, error, busy,
+}: {
+  onLogin: (email: string, password: string) => void;
+  onVerifyMfa: (code: string, recoveryCode?: string) => void;
+  onCancelMfa: () => void;
+  challengeToken: string | null;
+  error: string;
+  busy: boolean;
+}) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [code, setCode] = useState("");
+  const [recoveryCode, setRecoveryCode] = useState("");
+  const [useRecovery, setUseRecovery] = useState(false);
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    onLogin(email, password);
+    if (challengeToken) onVerifyMfa(useRecovery ? "" : code, useRecovery ? recoveryCode : undefined);
+    else onLogin(email, password);
   };
   return (
     <main className="login-screen">
@@ -128,18 +152,153 @@ function Login({ onLogin, error, busy }: { onLogin: (email: string, password: st
       <div className="login-form-side">
         <form className="login-card" onSubmit={submit}>
           <div className="brand-mark">S</div>
-          <span className="eyebrow">WELCOME BACK</span>
-          <h2>Sign in to SAO Finance</h2>
-          <p className="muted">Use your organization account to continue.</p>
-          <label>Email address<input type="email" autoComplete="username" value={email} onChange={(event) => setEmail(event.target.value)} placeholder="name@company.com" required /></label>
-          <label>Password<input type="password" autoComplete="current-password" value={password} onChange={(event) => setPassword(event.target.value)} placeholder="Enter your password" required /></label>
+          <span className="eyebrow">{challengeToken ? "SECOND FACTOR REQUIRED" : "WELCOME BACK"}</span>
+          <h2>{challengeToken ? "Verify your identity" : "Sign in to SAO Finance"}</h2>
+          <p className="muted">{challengeToken ? "Enter the six-digit code from your authenticator app." : "Use your organization account to continue."}</p>
+          {!challengeToken ? (
+            <>
+              <label>Email address<input type="email" autoComplete="username" value={email} onChange={(event) => setEmail(event.target.value)} placeholder="name@company.com" required /></label>
+              <label>Password<input type="password" autoComplete="current-password" value={password} onChange={(event) => setPassword(event.target.value)} placeholder="Enter your password" required /></label>
+            </>
+          ) : useRecovery ? (
+            <label>Recovery code<input autoComplete="one-time-code" value={recoveryCode} onChange={(event) => setRecoveryCode(event.target.value)} placeholder="Enter one unused recovery code" required /></label>
+          ) : (
+            <label>Authenticator code<input inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} value={code} onChange={(event) => setCode(event.target.value.replace(/\\D/g, ""))} placeholder="000000" required /></label>
+          )}
           {error && <div className="error-banner">{error}</div>}
-          <button className="primary-button full" type="submit" disabled={busy}>{busy ? "Signing in…" : "Sign in"} <span>→</span></button>
-          <div className="login-security"><span>⌑</span> Secured with token rotation and tenant-scoped access.</div>
+          <button className="primary-button full" type="submit" disabled={busy || (challengeToken ? (useRecovery ? recoveryCode.length < 12 : code.length !== 6) : !email || !password)}>
+            {busy ? "Verifying…" : challengeToken ? "Verify and sign in" : "Sign in"} <span>→</span>
+          </button>
+          {challengeToken && (
+            <div className="mfa-login-actions">
+              <button type="button" className="text-button" onClick={() => setUseRecovery((value) => !value)}>{useRecovery ? "Use authenticator code" : "Use a recovery code"}</button>
+              <button type="button" className="text-button" onClick={onCancelMfa}>Back to password sign in</button>
+            </div>
+          )}
+          <div className="login-security"><span>⌑</span> Secured with token rotation and multi-factor authentication.</div>
         </form>
         <div className="login-version">SAO Finance · Private platform access</div>
       </div>
     </main>
+  );
+}
+
+function SecuritySettings({ api, user, onUserUpdate }: {
+  api: ApiClient;
+  user: User;
+  onUserUpdate: (user: User) => void;
+}) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [message, setMessage] = useState("");
+  const [enrollment, setEnrollment] = useState<{ secret: string; provisioning_uri: string; issuer: string } | null>(null);
+  const [codes, setCodes] = useState<string[]>([]);
+  const [code, setCode] = useState("");
+  const [password, setPassword] = useState("");
+  const [recoveryCode, setRecoveryCode] = useState("");
+  const [useRecovery, setUseRecovery] = useState(false);
+
+  async function startEnrollment() {
+    setBusy(true); setError(""); setMessage("");
+    try {
+      const result = await api.post<{ secret: string; provisioning_uri: string; issuer: string }>("/auth/mfa/enroll", {});
+      setEnrollment(result);
+      setMessage("Add this account to an authenticator app, then verify the current code.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Unable to start MFA enrollment");
+    } finally { setBusy(false); }
+  }
+
+  async function confirmEnrollment(event: FormEvent) {
+    event.preventDefault(); setBusy(true); setError(""); setMessage("");
+    try {
+      const result = await api.post<{ enabled: boolean; recovery_codes: string[] }>("/auth/mfa/confirm", { code });
+      onUserUpdate({ ...user, mfa_enabled: true });
+      setCodes(result.recovery_codes);
+      setEnrollment(null); setCode("");
+      setMessage("MFA is enabled. Save these recovery codes in a secure location.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Unable to confirm MFA");
+    } finally { setBusy(false); }
+  }
+
+  async function regenerateCodes(event: FormEvent) {
+    event.preventDefault(); setBusy(true); setError(""); setMessage("");
+    try {
+      const result = await api.post<{ recovery_codes: string[] }>("/auth/mfa/recovery-codes", { code });
+      setCodes(result.recovery_codes); setCode("");
+      setMessage("Recovery codes were rotated. Previously issued codes are no longer valid.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Unable to regenerate recovery codes");
+    } finally { setBusy(false); }
+  }
+
+  async function disableMfa(event: FormEvent) {
+    event.preventDefault(); setBusy(true); setError(""); setMessage("");
+    try {
+      await api.post("/auth/mfa/disable", {
+        password,
+        ...(useRecovery ? { recovery_code: recoveryCode } : { code }),
+      });
+      onUserUpdate({ ...user, mfa_enabled: false });
+      setCodes([]); setPassword(""); setCode(""); setRecoveryCode("");
+      setMessage("MFA has been disabled. Existing refresh sessions were revoked; sign in again.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Unable to disable MFA");
+    } finally { setBusy(false); }
+  }
+
+  return (
+    <section className="panel data-panel security-panel">
+      <div className="panel-heading"><div><span className="eyebrow">ACCOUNT PROTECTION</span><h3>Multi-factor authentication</h3></div><span className={user.mfa_enabled ? "healthy-badge" : "status"}>{user.mfa_enabled ? "Enabled" : "Not enabled"}</span></div>
+      <div className="security-content">
+        <p className="muted">Use an authenticator app as a second factor when signing in. Recovery codes are single-use and are displayed only when issued.</p>
+        {error && <div className="error-banner">{error}</div>}
+        {message && <div className="success-banner">{message}</div>}
+        {!user.mfa_enabled && !enrollment && (
+          <button className="primary-button" type="button" onClick={() => void startEnrollment()} disabled={busy}>{busy ? "Preparing…" : "Enable authenticator MFA"} <span>→</span></button>
+        )}
+        {enrollment && (
+          <form className="security-form" onSubmit={(event) => void confirmEnrollment(event)}>
+            <h4>1. Add SAO Finance to your authenticator</h4>
+            <p>Enter this setup key manually in your authenticator app. Keep it private.</p>
+            <div className="secret-value">{enrollment.secret}</div>
+            <label>Provisioning URI<input readOnly value={enrollment.provisioning_uri} onFocus={(event) => event.currentTarget.select()} /></label>
+            <h4>2. Verify the authenticator</h4>
+            <label>Six-digit code<input inputMode="numeric" pattern="[0-9]{6}" maxLength={6} value={code} onChange={(event) => setCode(event.target.value.replace(/\\D/g, ""))} required /></label>
+            <button className="primary-button" type="submit" disabled={busy || code.length !== 6}>{busy ? "Verifying…" : "Confirm and enable MFA"} <span>→</span></button>
+          </form>
+        )}
+        {user.mfa_enabled && (
+          <>
+            <div className="security-status-row"><span className="status-symbol">✓</span><div><strong>Authenticator sign-in is active</strong><span>Password login now requires a second factor. Existing refresh sessions were revoked when MFA was enabled.</span></div></div>
+            <form className="security-form" onSubmit={(event) => void regenerateCodes(event)}>
+              <h4>Regenerate recovery codes</h4>
+              <label>Current authenticator code<input inputMode="numeric" pattern="[0-9]{6}" maxLength={6} value={code} onChange={(event) => setCode(event.target.value.replace(/\\D/g, ""))} required /></label>
+              <button className="secondary-button" type="submit" disabled={busy || code.length !== 6}>Replace recovery codes</button>
+            </form>
+            <form className="security-form" onSubmit={(event) => void disableMfa(event)}>
+              <h4>Disable MFA</h4>
+              <label>Account password<input type="password" autoComplete="current-password" value={password} onChange={(event) => setPassword(event.target.value)} required /></label>
+              {!useRecovery ? (
+                <label>Authenticator code<input inputMode="numeric" pattern="[0-9]{6}" maxLength={6} value={code} onChange={(event) => setCode(event.target.value.replace(/\\D/g, ""))} required /></label>
+              ) : (
+                <label>Unused recovery code<input value={recoveryCode} onChange={(event) => setRecoveryCode(event.target.value)} required /></label>
+              )}
+              <button type="button" className="text-button" onClick={() => setUseRecovery((value) => !value)}>{useRecovery ? "Use authenticator code" : "Use a recovery code"}</button>
+              <button className="danger-button" type="submit" disabled={busy || !password || (useRecovery ? recoveryCode.length < 12 : code.length !== 6)}>Disable MFA</button>
+            </form>
+          </>
+        )}
+        {codes.length > 0 && (
+          <div className="recovery-codes">
+            <div><strong>Save your recovery codes now</strong><button type="button" className="text-button" onClick={() => void navigator.clipboard.writeText(codes.join("\\n"))}>Copy all</button></div>
+            <p>Each code works once. These codes will not be shown again after you leave this screen.</p>
+            <ul>{codes.map((item) => <li key={item}>{item}</li>)}</ul>
+          </div>
+        )}
+      </div>
+    </section>
   );
 }
 
@@ -154,6 +313,7 @@ export default function App() {
   const [authBusy, setAuthBusy] = useState(false);
   const [error, setError] = useState("");
   const [authError, setAuthError] = useState("");
+  const [mfaChallengeToken, setMfaChallengeToken] = useState<string | null>(null);
   const [inviteEmail, setInviteEmail] = useState("");
   const [inviteRole, setInviteRole] = useState<"cashier" | "branch_manager" | "member">("cashier");
   const [inviteBranchId, setInviteBranchId] = useState("");
@@ -190,8 +350,14 @@ export default function App() {
     setAuthBusy(true);
     setAuthError("");
     try {
-      const tokens = await api.post<TokenPair>("/auth/login", { email, password });
-      api.setTokens(tokens);
+      const result = await api.post<LoginResponse>("/auth/login", { email, password });
+      if (result.mfa_required && result.mfa_challenge_token) {
+        setMfaChallengeToken(result.mfa_challenge_token);
+        return;
+      }
+      if (!result.access_token || !result.refresh_token) throw new Error("Authentication response is incomplete");
+      setMfaChallengeToken(null);
+      api.setTokens(result as TokenPair);
       const [profile, orgs] = await Promise.all([
         api.get<User>("/auth/me"),
         api.get<Organization[]>("/organizations/mine"),
@@ -206,6 +372,28 @@ export default function App() {
     } finally {
       setAuthBusy(false);
     }
+  }
+
+  async function verifyMfa(code: string, recoveryCode?: string) {
+    if (!mfaChallengeToken) return;
+    setAuthBusy(true); setAuthError("");
+    try {
+      const tokens = await api.post<TokenPair>("/auth/login/mfa", {
+        challenge_token: mfaChallengeToken,
+        ...(recoveryCode ? { recovery_code: recoveryCode } : { code }),
+      });
+      api.setTokens(tokens);
+      const [profile, orgs] = await Promise.all([
+        api.get<User>("/auth/me"),
+        api.get<Organization[]>("/organizations/mine"),
+      ]);
+      setUser(profile); setOrganizations(orgs);
+      setOrganizationId(orgs[0]?.organization_id ?? "");
+      setTab("overview"); setMfaChallengeToken(null);
+    } catch (err) {
+      api.clearTokens();
+      setAuthError(err instanceof Error ? err.message : "MFA verification failed");
+    } finally { setAuthBusy(false); }
   }
 
   async function createPayment(event: FormEvent) {
@@ -469,7 +657,14 @@ export default function App() {
     return () => { cancelled = true; };
   }, [api, user, organizationId, tab, organization?.type, organization?.branch_id]);
 
-  if (!user) return <Login onLogin={(email, password) => void login(email, password)} error={authError} busy={authBusy} />;
+  if (!user) return <Login
+    onLogin={(email, password) => void login(email, password)}
+    onVerifyMfa={(code, recoveryCode) => void verifyMfa(code, recoveryCode)}
+    onCancelMfa={() => { setMfaChallengeToken(null); setAuthError(""); }}
+    challengeToken={mfaChallengeToken}
+    error={authError}
+    busy={authBusy}
+  />;
 
   const isHolding = organization?.type === "holding";
   const overviewData = (data ?? {}) as DataObject;
@@ -497,7 +692,7 @@ export default function App() {
           <div className="org-mini-copy"><strong>{organization?.name ?? "Select organization"}</strong><span>{titleCase(organization?.role ?? "no role")}</span></div>
           <span className="chevron">⌄</span>
         </div>
-        {["Workspace", "Network", "Operations", "Finance", "Engagement"].map((group) => (
+        {["Workspace", "Network", "Operations", "Finance", "Engagement", "Account"].map((group) => (
           <div className="nav-group" key={group}>
             <div className="nav-group-label">{group}</div>
             {navigation.filter((item) => item.group === group).map((item) => (
@@ -570,6 +765,8 @@ export default function App() {
                 </section>
               </div>
             </>
+          ) : tab === "security" ? (
+            <SecuritySettings api={api} user={user} onUserUpdate={setUser} />
           ) : (
             <section className="panel data-panel">
               <div className="panel-heading"><div><span className="eyebrow">{activeItem?.group.toUpperCase()}</span><h3>{activeItem?.label} directory</h3></div><span className="record-count">{loading ? "Loading…" : Array.isArray(data) ? `${data.length} records` : "Live data"}</span></div>
