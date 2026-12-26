@@ -34,7 +34,7 @@ def require_branch_role(
     organization_id: UUID,
     branch_id: UUID,
     roles: set[MembershipRole],
- ) -> Membership:
+) -> Membership:
     set_tenant_context(db, organization_id)
     branch = db.scalar(select(Branch).where(
         Branch.id == branch_id,
