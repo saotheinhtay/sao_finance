@@ -12,7 +12,7 @@ down_revision = "0001_identity_tenancy"
 branch_labels = None
 depends_on = None
 
-member_status = sa.Enum("active", "suspended", name="member_status")
+member_status = postgresql.ENUM("active", "suspended", name="member_status", create_type=False)
 
 
 def upgrade() -> None:
