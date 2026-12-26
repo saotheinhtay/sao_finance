@@ -2,7 +2,7 @@
 import enum
 import uuid
 from datetime import datetime, timezone
-from sqlalchemy import Boolean, DateTime, Enum, ForeignKey, Index, String, UniqueConstraint
+from sqlalchemy import Boolean, DateTime, Enum, ForeignKey, Index, String, UniqueConstraint, text
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from app.db.base import Base
@@ -56,7 +56,11 @@ class User(Base):
 
 class Membership(Base):
     __tablename__ = "memberships"
-    __table_args__ = (UniqueConstraint("user_id", "organization_id", "branch_id", name="uq_membership_scope"), Index("ix_membership_org_role", "organization_id", "role"))
+    __table_args__ = (
+        Index("uq_membership_org_user_no_branch", "user_id", "organization_id", unique=True, postgresql_where=text("branch_id IS NULL")),
+        Index("uq_membership_org_user_branch", "user_id", "organization_id", "branch_id", unique=True, postgresql_where=text("branch_id IS NOT NULL")),
+        Index("ix_membership_org_role", "organization_id", "role"),
+    )
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     user_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
     organization_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("organizations.id", ondelete="RESTRICT"), nullable=False, index=True)
