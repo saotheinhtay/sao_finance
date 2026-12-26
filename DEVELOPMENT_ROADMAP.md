@@ -23,7 +23,7 @@ Target branch: develop
 - [x] Argon2-hashed, single-use recovery codes and forced user-scoped RLS.
 - [x] Refresh-session invalidation on MFA enrollment/disable and MFA-aware refresh behavior.
 - [x] Verify migration, backend tests (52 passed), and backend Docker build in CI; run 52013757753 succeeded.
-- [x] Frontend MFA challenge, authenticator enrollment, recovery-code display, and account-security screen (manual setup key/URI; QR rendering remains future work).
+- [x] Frontend MFA challenge, authenticator enrollment, recovery-code display, and account-security screen; Frontend CI run 52013965009 passed. Manual setup key/URI is supported; QR rendering remains future work.
 - [ ] WebAuthn/passkey support.
 
 ## Phase 16 — Frontend MFA delivery\n- [x] Password login handles MFA challenge without storing tokens before second-factor verification.\n- [x] TOTP and recovery-code login UI.\n- [x] Authenticator enrollment, manual provisioning URI/setup key, recovery-code rotation, and MFA disable controls.\n- [ ] Add QR-code rendering and browser end-to-end coverage.\n- [ ] Decide and implement mandatory MFA policy for privileged finance roles.\n\n## Remaining production gates
