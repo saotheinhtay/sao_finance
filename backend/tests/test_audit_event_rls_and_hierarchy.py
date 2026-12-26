@@ -80,6 +80,7 @@ def test_audit_event_global_security_events_are_private_to_actor():
         db.commit()
 
         set_user_context(db, other.id)
+        db.execute(text("SELECT set_config('app.current_organization_id', '', false)"))
         assert db.scalars(select(AuditEvent)).all() == []
 
 
@@ -97,6 +98,7 @@ def test_only_holding_super_admin_can_provision_child_partner():
         db.add_all([holding_a, holding_b, partner, admin, initial_admin])
         db.flush()
         partner.parent_id = holding_a.id
+        set_tenant_context(db, holding_a.id)
         db.add(Membership(user_id=admin.id, organization_id=holding_a.id,
                           role=MembershipRole.SUPER_ADMIN))
         set_user_context(db, admin.id)
