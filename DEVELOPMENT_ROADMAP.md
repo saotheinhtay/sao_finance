@@ -33,9 +33,10 @@
 - Remaining: implement MMPay and PromptPay provider-specific request/signature/status adapters after official onboarding documents and credentials are supplied; provider status inquiry, refunds and payouts only where supported.
 
 ## Phase 6 — Commercial engine
-- Partner agreements and versioned commission rules.
-- Merchant subscription billing and entitlements.
-- Transparent fee calculation and margin reporting.
+- [x] Global subscription plans with MMK/THB pricing, partner-level subscription records, and branch/merchant entitlement limits.
+- [x] Versioned partner commission rules with effective windows and hybrid fixed-plus-basis-point pricing.
+- [x] Fee quote calculation separating merchant fees, optional customer fees (zero by default), partner commission, provider cost, and estimated platform margin.
+- Remaining: subscription invoicing/renewal collection, plan entitlement enforcement on branch/merchant provisioning, approval workflows, and reconciliation-backed actual margin reporting.
 
 ## Phase 7 — Settlement and reconciliation
 - Settlement batches, provider statement ingestion, matching, exception queues.
