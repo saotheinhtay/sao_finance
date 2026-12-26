@@ -18,13 +18,16 @@ def verify_password(password: str, password_hash: str) -> bool:
 def hash_refresh_token(token: str) -> str:
     return hashlib.sha256(token.encode("utf-8")).hexdigest()
 
-def create_access_token(user_id: UUID) -> str:
+def create_access_token(user_id: UUID, token_version: int = 0) -> str:
     now = datetime.now(timezone.utc)
-    payload = {"sub": str(user_id), "iat": now, "exp": now + timedelta(minutes=settings.access_token_minutes), "type": "access"}
+    payload = {"sub": str(user_id), "iat": now, "exp": now + timedelta(minutes=settings.access_token_minutes), "type": "access", "ver": token_version}
     return jwt.encode(payload, settings.secret_key, algorithm=ALGORITHM)
 
-def decode_access_token(token: str) -> UUID:
+def decode_access_token_with_version(token: str) -> tuple[UUID, int]:
     payload = jwt.decode(token, settings.secret_key, algorithms=[ALGORITHM], options={"require": ["exp", "sub"]})
     if payload.get("type") != "access":
         raise jwt.InvalidTokenError("Wrong token type")
-    return UUID(payload["sub"])
+    return UUID(payload["sub"]), int(payload.get("ver", 0))
+
+def decode_access_token(token: str) -> UUID:
+    return decode_access_token_with_version(token)[0]
