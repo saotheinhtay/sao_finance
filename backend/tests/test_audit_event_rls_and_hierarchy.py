@@ -124,6 +124,28 @@ def test_only_holding_super_admin_can_provision_child_partner():
         assert invalid_parent.value.status_code == 400
         db.rollback()
 
+        # Direct database writes cannot create a nested partner or make a
+        # holding organization a child, even if application checks are bypassed.
+        with pytest.raises(DBAPIError):
+            db.add(Organization(
+                parent_id=partner.id,
+                organization_type=OrganizationType.PARTNER,
+                name="Nested DB Partner",
+                code=f"NESTDB-{suffix}",
+            ))
+            db.flush()
+        db.rollback()
+
+        with pytest.raises(DBAPIError):
+            db.add(Organization(
+                parent_id=holding_a.id,
+                organization_type=OrganizationType.HOLDING,
+                name="Nested Holding",
+                code=f"NESTH-{suffix}",
+            ))
+            db.flush()
+        db.rollback()
+
         # A valid holding super-admin can provision a partner under its own
         # holding and grant that partner's initial administrator.
         payload = PartnerCreate(parent_id=holding_a.id, name="Valid Child",
