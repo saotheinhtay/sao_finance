@@ -7,6 +7,8 @@ on:
       - "scripts/**"
       - "Dockerfile.backend"
       - "docker-compose.yml"
+      - "docker-compose.production.yml"
+      - ".env.production.example"
       - "docker/postgres/init/**"
       - ".env.example"
       - ".github/workflows/backend-ci.yml"
@@ -67,25 +69,16 @@ jobs:
         run: |
           cp .env.example .env
           docker compose config -q
+          docker compose --env-file .env.production.example -f docker-compose.yml -f docker-compose.production.yml config -q
       - name: Validate backup scripts and retention safeguards
         run: |
           bash -n scripts/backup_database.sh scripts/restore_database.sh scripts/verify_restore.sh scripts/prune_backups.sh backend/tests/test_backup_scripts.sh
           bash backend/tests/test_backup_scripts.sh
-      - name: Create non-superuser application role
+      - name: Create runtime application role from initialization SQL
         env:
           PGPASSWORD: sao_test_password
-        run: |
-          psql -h localhost -U sao -d sao_finance_test <<'SQL'
-          CREATE ROLE sao_app LOGIN PASSWORD 'sao_app_test_password' NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOREPLICATION NOBYPASSRLS;
-          GRANT CONNECT ON DATABASE sao_finance_test TO sao_app;
-          GRANT USAGE ON SCHEMA public TO sao_app;
-          GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO sao_app;
-          GRANT USAGE, SELECT, UPDATE ON ALL SEQUENCES IN SCHEMA public TO sao_app;
-          GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA public TO sao_app;
-          ALTER DEFAULT PRIVILEGES FOR ROLE sao IN SCHEMA public GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO sao_app;
-          ALTER DEFAULT PRIVILEGES FOR ROLE sao IN SCHEMA public GRANT USAGE, SELECT, UPDATE ON SEQUENCES TO sao_app;
-          ALTER DEFAULT PRIVILEGES FOR ROLE sao IN SCHEMA public GRANT EXECUTE ON FUNCTIONS TO sao_app;
-          SQL
+          SAO_APP_PASSWORD: sao_app_test_password
+        run: psql -v ON_ERROR_STOP=1 -h localhost -U sao -d sao_finance_test -f docker/postgres/init/01-create-app-role.sql
       - name: Apply migrations
         working-directory: backend
         run: alembic upgrade head
