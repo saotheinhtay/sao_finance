@@ -91,7 +91,8 @@ Target branch: `develop`
 - [x] Make audit actor/organization references RESTRICT so deletes cannot rewrite immutable audit rows; clear pooled context before and after each request.
 - [x] Complete tenant-scoped audit-event read/write policies, preserving private global authentication events.
 - [x] Add database guard and integration tests for holding-to-partner hierarchy boundaries.
-- [ ] Run concurrency tests for invitation acceptance, POS idempotency, and settlement approval.
+- [x] Add PostgreSQL concurrency integration tests for one-time invitation acceptance, POS idempotency-key replay, and settlement approval serialization.
+- [ ] Verify the concurrency tests in CI and resolve any race-condition failures.
 
 ## Definition of done
 
