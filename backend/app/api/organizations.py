@@ -114,6 +114,7 @@ def create_membership(organization_id: UUID, payload: MembershipCreate,
     membership = Membership(user_id=target_user.id, organization_id=organization_id,
                             branch_id=payload.branch_id, role=payload.role)
     db.add(membership)
+    db.flush()
     _audit(db, user, organization_id, "organization.membership.create", "membership", membership.id)
     db.commit()
     return {"id": str(membership.id), "user_id": str(target_user.id),
@@ -125,8 +126,7 @@ def create_membership(organization_id: UUID, payload: MembershipCreate,
 def list_branches(organization_id: UUID, db: Session = Depends(get_db),
                   user: User = Depends(get_current_user)):
     require_org_role(db, user, organization_id, {
-        MembershipRole.PARTNER_ADMIN, MembershipRole.BRANCH_MANAGER,
-        MembershipRole.FINANCE_DIRECTOR, MembershipRole.AUDITOR,
+        MembershipRole.PARTNER_ADMIN,
     })
     branches = db.scalars(select(Branch).where(
         Branch.organization_id == organization_id, Branch.is_active.is_(True)
