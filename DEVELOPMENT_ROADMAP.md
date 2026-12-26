@@ -14,7 +14,8 @@ Target branch: `develop`
 - [x] PostgreSQL forced RLS on operational, ledger, commercial, settlement, and loyalty tables.
 - [x] Separate non-superuser runtime DB role and privileged migration role.
 - [x] Redis per-IP login rate limiting and per-account timed lockout.
-- Remaining: invitations, email verification/password reset delivery, MFA enrollment/recovery, identity/audit RLS review, and independent security assessment.
+- [x] One-time organization invitations for branch managers, cashiers, and members; invitation acceptance provisions memberships and member profiles.
+- Remaining: email delivery integration, email verification/password reset, MFA enrollment/recovery, identity/audit RLS review, and independent security assessment.
 
 ## Phase 3 — Members, merchants, and POS
 - [x] Partner member enrollment and paginated member directory.
@@ -22,7 +23,7 @@ Target branch: `develop`
 - [x] Branch-scoped cashier/manager payment intents with idempotency, expiry, and strict MMK/THB separation.
 - [x] Optional member link on POS intents and one-use reward voucher application before payment submission.
 - [x] Branch-scoped payment intent directory.
-- Remaining: POS cancellation/expiry worker, cashier UI workflows, customer/member self-service, and operational exception handling.
+- Remaining: POS cancellation/expiry worker, full cashier create/approve UI workflows, customer/member self-service, and operational exception handling.
 
 ## Phase 4 — Financial core
 - [x] Tenant-scoped MMK and THB charts of accounts.
