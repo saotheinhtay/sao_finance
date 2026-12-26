@@ -22,11 +22,11 @@ Target branch: develop
 - [x] TOTP enrollment, encrypted secret storage, verification, replay prevention, and one-time challenge login.
 - [x] Argon2-hashed, single-use recovery codes and forced user-scoped RLS.
 - [x] Refresh-session invalidation on MFA enrollment/disable and MFA-aware refresh behavior.
-- [ ] Verify migrations and complete backend test suite in CI.
-- [ ] Frontend MFA challenge, enrollment QR, recovery-code display, and account-security screens.
+- [x] Verify migration, backend tests (52 passed), and backend Docker build in CI; run 52013757753 succeeded.
+- [x] Frontend MFA challenge, authenticator enrollment, recovery-code display, and account-security screen (manual setup key/URI; QR rendering remains future work).
 - [ ] WebAuthn/passkey support.
 
-## Remaining production gates
+## Phase 16 — Frontend MFA delivery\n- [x] Password login handles MFA challenge without storing tokens before second-factor verification.\n- [x] TOTP and recovery-code login UI.\n- [x] Authenticator enrollment, manual provisioning URI/setup key, recovery-code rotation, and MFA disable controls.\n- [ ] Add QR-code rendering and browser end-to-end coverage.\n- [ ] Decide and implement mandatory MFA policy for privileged finance roles.\n\n## Remaining production gates
 - [ ] Independent security assessment and penetration testing.
 - [ ] Frontend E2E and role-specific operational workflows.
 - [ ] Email verification, password reset, and recovery communications.
