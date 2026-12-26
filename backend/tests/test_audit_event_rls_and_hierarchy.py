@@ -115,6 +115,7 @@ def test_only_holding_super_admin_can_provision_child_partner():
 
         # A partner organization is never a valid parent, even for its own
         # partner administrator role; hierarchy depth is holding -> partner.
+        set_tenant_context(db, partner.id)
         db.add(Membership(user_id=admin.id, organization_id=partner.id,
                           role=MembershipRole.SUPER_ADMIN))
         db.commit()
