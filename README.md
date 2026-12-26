@@ -17,7 +17,7 @@ SAO Finance is a multi-tenant financial operations platform connecting SAO Holdi
 - Holding → partner → branch → merchant/member hierarchy.
 - Tenant-scoped authorization; URL identifiers never prove access.
 - Double-entry ledger with integer minor units, separate MMK/THB books, balanced postings, immutable journal records, and reversals.
-- Provider adapters isolate MMPay, PromptPay, and future payment rails.
+- A provider boundary isolates local mock payment flows from future external payment rails; external provider integrations are outside the current delivery scope.
 - Signed webhooks, timestamp tolerance, idempotency, and replay protection.
 - Provider payment success is not settlement. Reconciliation and dual-control approval precede settlement accounting.
 - Loyalty points are non-cash rewards, separate from money balances.
@@ -73,9 +73,9 @@ The frontend uses an in-memory access/refresh token session. Reloading the page 
 - Non-cash loyalty points, tiers, reward vouchers, and POS discounts.
 - React operations dashboard with organization-aware navigation.
 
-## Provider integration status
+## External payment-provider scope
 
-The provider adapter framework and local mock provider are implemented. MMPay and PromptPay live request/response adapters remain disabled until official provider integration specifications, merchant onboarding, credentials, signature requirements, and settlement documentation are available. Do not infer provider API details from the mock adapter.
+MMPay and PromptPay are deferred and excluded from the current SAO Finance delivery scope. Do not implement their APIs, credentials, webhooks, sandbox flows, or live payment certification as part of the current milestone. Continue using the local mock provider for development and testing. The generic provider boundary may remain as an architectural seam for a separately approved future phase; it does not imply an active provider integration.
 
 ## Verification
 

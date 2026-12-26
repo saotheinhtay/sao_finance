@@ -1,4 +1,8 @@
-# Provider Integration Readiness — Phase 12.1
+# External Provider Integrations — Deferred
+
+## Current scope
+
+MMPay and PromptPay are explicitly deferred and are not part of the current delivery milestone. Do not start provider-specific API, credential, webhook, sandbox, certification, or live-payment work. Use only the local mock provider for development and testing. This document is retained as a future reference, not an active implementation checklist.
 
 ## Capability registry
 
@@ -24,7 +28,7 @@ The repository contains a provider adapter contract and a local mock implementat
 
 No provider endpoint, signing algorithm, transaction fee, or cash movement capability is fabricated.
 
-## Release procedure for each provider
+## Future release procedure (out of current scope)
 
 1. Obtain the provider's official integration pack and merchant agreement.
 2. Confirm legal authorization and licensed-provider responsibilities for the intended service.

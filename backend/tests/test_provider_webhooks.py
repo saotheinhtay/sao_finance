@@ -85,6 +85,38 @@ def test_signed_webhook_is_idempotent_and_does_not_post_ledger(monkeypatch):
     assert replay.status_code == 200
     assert replay.json()["duplicate"] is True
 
+    # Reusing a provider event ID with altered content must never be accepted.
+    changed_body = json.dumps({
+        "event_id": json.loads(body)["event_id"],
+        "provider_reference": reference,
+        "status": "failed",
+    }, separators=(",", ":")).encode()
+    changed_headers = {
+        **headers,
+        "X-Provider-Signature": sign(changed_body, timestamp, secret),
+    }
+    changed_replay = client.post(
+        "/api/v1/webhooks/providers/mock", content=changed_body, headers=changed_headers
+    )
+    assert changed_replay.status_code == 409
+
+    # A different event ID cannot reverse an already successful attempt to failed.
+    conflicting_body = json.dumps({
+        "event_id": f"evt-{uuid4().hex}",
+        "provider_reference": reference,
+        "status": "failed",
+    }, separators=(",", ":")).encode()
+    conflicting_headers = {
+        **headers,
+        "X-Provider-Signature": sign(conflicting_body, timestamp, secret),
+    }
+    terminal_conflict = client.post(
+        "/api/v1/webhooks/providers/mock",
+        content=conflicting_body,
+        headers=conflicting_headers,
+    )
+    assert terminal_conflict.status_code == 409
+
     with SessionLocal() as db:
         set_tenant_context(db, organization_id)
         attempt = db.get(PaymentAttempt, attempt_id)
@@ -113,3 +145,32 @@ def test_webhook_rejects_invalid_signature(monkeypatch):
         },
     )
     assert response.status_code == 401
+
+
+def test_webhook_rejects_stale_timestamp(monkeypatch):
+    secret = "stale-timestamp-secret"
+    monkeypatch.setattr(settings, "mock_webhook_secret", secret)
+    body = json.dumps({
+        "event_id": f"evt-{uuid4().hex}",
+        "provider_reference": "not-used",
+        "status": "succeeded",
+    }).encode()
+    timestamp = str(int(time.time()) - settings.webhook_tolerance_seconds - 10)
+    response = client.post(
+        "/api/v1/webhooks/providers/mock",
+        content=body,
+        headers={
+            "X-Provider-Timestamp": timestamp,
+            "X-Provider-Signature": sign(body, timestamp, secret),
+        },
+    )
+    assert response.status_code == 401
+
+
+def test_webhook_rejects_oversized_body_before_parsing(monkeypatch):
+    monkeypatch.setattr(settings, "mock_webhook_secret", "oversized-payload-secret")
+    response = client.post(
+        "/api/v1/webhooks/providers/mock",
+        content=b"x" * 1_000_001,
+    )
+    assert response.status_code == 413

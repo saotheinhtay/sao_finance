@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session
 from app.api.deps import get_current_user
 from app.api.organizations import require_branch_role
 from app.core.config import settings
+from app.core.rate_limit import enforce_rate_limit
 from app.core.tenant import set_tenant_context, set_provider_webhook_mode, set_verified_provider_webhook
 from app.db.session import get_db
 from app.models.identity import AuditEvent, MembershipRole, User
@@ -69,7 +70,17 @@ def create_payment_attempt(organization_id: UUID, intent_id: UUID,
         PaymentAttempt.idempotency_key == payload.idempotency_key,
     ))
     if existing:
+        if existing.payment_intent_id != intent.id:
+            raise HTTPException(
+                status_code=409,
+                detail="Idempotency key was already used for a different payment intent",
+            )
         return _attempt_response(existing)
+    enforce_rate_limit(
+        "provider-attempt-create",
+        f"{organization_id}:{user.id}",
+        settings.provider_attempt_rate_limit_per_minute,
+    )
     now = datetime.now(timezone.utc)
     if intent.expires_at <= now:
         intent.status = PaymentIntentStatus.EXPIRED

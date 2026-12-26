@@ -47,6 +47,20 @@ type LoginResponse = {
 
 type DataObject = Record<string, unknown>;
 
+type SecurityActivity = { id: string; action: string; resource_type: string; created_at: string };
+
+type DeviceSession = {
+  id: string;
+  current: boolean;
+  created_at: string;
+  last_used_at: string | null;
+  expires_at: string;
+  revoked_at: string | null;
+  active: boolean;
+  user_agent: string;
+  ip_address: string | null;
+};
+
 const navigation: { id: Tab; label: string; icon: string; group: string }[] = [
   { id: "overview", label: "Overview", icon: "⌂", group: "Workspace" },
   { id: "partners", label: "Partners", icon: "◇", group: "Workspace" },
@@ -122,6 +136,8 @@ function DataView({ data }: { data: unknown }) {
 
 function Login({
   onLogin, onVerifyMfa, onConfirmRequiredMfa, onFinishRequiredMfa, onCancelMfa,
+  onRequestPasswordReset, onCompletePasswordReset,
+  onRequestEmailVerification, onConfirmEmailVerification,
   challengeToken, challengePurpose, requiredEnrollment, error, busy,
 }: {
   onLogin: (email: string, password: string) => void;
@@ -129,6 +145,10 @@ function Login({
   onConfirmRequiredMfa: (code: string) => Promise<string[]>;
   onFinishRequiredMfa: () => void;
   onCancelMfa: () => void;
+  onRequestPasswordReset: (email: string) => Promise<void>;
+  onCompletePasswordReset: (token: string, password: string) => Promise<void>;
+  onRequestEmailVerification: (email: string) => Promise<void>;
+  onConfirmEmailVerification: (token: string) => Promise<void>;
   challengeToken: string | null;
   challengePurpose: "login" | "privileged_enrollment" | null;
   requiredEnrollment: { secret: string; provisioning_uri: string; issuer: string } | null;
@@ -141,6 +161,14 @@ function Login({
   const [recoveryCode, setRecoveryCode] = useState("");
   const [useRecovery, setUseRecovery] = useState(false);
   const [recoveryCodes, setRecoveryCodes] = useState<string[]>([]);
+  const [resetMode, setResetMode] = useState<"login" | "request" | "complete" | "verification-request" | "verify">(() => { const params = new URLSearchParams(window.location.search); return params.has("verify_email_token") ? "verify" : params.has("reset_token") ? "complete" : "login"; });
+  const [resetPassword, setResetPassword] = useState("");
+  const [resetConfirm, setResetConfirm] = useState("");
+  const [resetNotice, setResetNotice] = useState("");
+  const [resetError, setResetError] = useState("");
+  const [resetBusy, setResetBusy] = useState(false);
+  const resetToken = new URLSearchParams(window.location.search).get("reset_token") ?? "";
+  const verificationToken = new URLSearchParams(window.location.search).get("verify_email_token") ?? "";
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     if (challengePurpose === "privileged_enrollment") {
@@ -151,6 +179,54 @@ function Login({
     if (challengeToken) onVerifyMfa(useRecovery ? "" : code, useRecovery ? recoveryCode : undefined);
     else onLogin(email, password);
   };
+  if (resetMode !== "login" && !challengeToken) {
+    return (
+      <main className="login-screen">
+        <div className="login-art"><div className="brand-mark large">S</div><div className="login-art-copy"><span className="eyebrow light">SAO HOLDING · ACCOUNT SECURITY</span><h1>Secure access.<br />Account recovery.</h1><p>Password reset links expire after 15 minutes and can be used only once.</p></div></div>
+        <div className="login-form-side">
+          <form className="login-card" onSubmit={async (event) => {
+            event.preventDefault(); setResetBusy(true); setResetError(""); setResetNotice("");
+            try {
+              if (resetMode === "request") {
+                await onRequestPasswordReset(email);
+                setResetNotice("If the account exists, password reset instructions will be sent.");
+              } else if (resetMode === "verification-request") {
+                await onRequestEmailVerification(email);
+                setResetNotice("If the account exists and needs verification, instructions will be sent.");
+              } else if (resetMode === "verify") {
+                if (!verificationToken) throw new Error("Email verification link is missing.");
+                await onConfirmEmailVerification(verificationToken);
+                setResetNotice("Email address verified. You can now sign in.");
+                setResetMode("login");
+                window.history.replaceState({}, "", window.location.pathname);
+              } else {
+                if (!resetToken) throw new Error("Password reset link is missing.");
+                if (resetPassword !== resetConfirm) throw new Error("Passwords do not match.");
+                await onCompletePasswordReset(resetToken, resetPassword);
+                setResetNotice("Password reset successfully. Sign in with your new password.");
+                setResetPassword(""); setResetConfirm("");
+                setResetMode("login");
+                window.history.replaceState({}, "", window.location.pathname);
+              }
+            } catch (err) { setResetError(err instanceof Error ? err.message : "Account recovery failed"); }
+            finally { setResetBusy(false); }
+          }}>
+            <div className="brand-mark">S</div><span className="eyebrow">ACCOUNT RECOVERY</span>
+            <h2>{resetMode === "request" ? "Reset your password" : resetMode === "verification-request" ? "Verify your email" : resetMode === "verify" ? "Activate your account" : "Choose a new password"}</h2>
+            <p className="muted">{resetMode === "request" ? "Enter your account email. If it is registered, we will send a one-time recovery link." : resetMode === "verification-request" ? "Enter your account email. If verification is still required, we will send a new activation link." : resetMode === "verify" ? "Confirm your email address to activate your SAO Finance account." : "Use at least 12 characters. Your other sessions will be signed out after the reset."}</p>
+            {resetMode === "request" || resetMode === "verification-request" ? <label>Email address<input type="email" autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} placeholder="name@company.com" required /></label> : resetMode === "verify" ? <p className="muted">Your verification link is one-time and expires after 24 hours.</p> : <>
+              <label>New password<input type="password" autoComplete="new-password" minLength={12} value={resetPassword} onChange={(event) => setResetPassword(event.target.value)} required /></label>
+              <label>Confirm new password<input type="password" autoComplete="new-password" minLength={12} value={resetConfirm} onChange={(event) => setResetConfirm(event.target.value)} required /></label>
+            </>}
+            {resetNotice && <div className="success-banner">{resetNotice}</div>}
+            {resetError && <div className="error-banner">{resetError}</div>}
+            <button className="primary-button full" type="submit" disabled={resetBusy || (resetMode === "request" || resetMode === "verification-request" ? !email : resetMode === "verify" ? !verificationToken : resetPassword.length < 12 || resetConfirm.length < 12)}>{resetBusy ? "Please wait…" : resetMode === "request" ? "Send reset instructions" : resetMode === "verification-request" ? "Send verification link" : resetMode === "verify" ? "Verify email address" : "Update password"} <span>→</span></button>
+            <button type="button" className="text-button" onClick={() => { setResetMode("login"); setResetNotice(""); setResetError(""); window.history.replaceState({}, "", window.location.pathname); }}>Back to sign in</button>
+          </form>
+        </div>
+      </main>
+    );
+  }
   return (
     <main className="login-screen">
       <div className="login-art">
@@ -168,6 +244,7 @@ function Login({
           <span className="eyebrow">{challengeToken ? (challengePurpose === "privileged_enrollment" ? "SECURITY SETUP REQUIRED" : "SECOND FACTOR REQUIRED") : "WELCOME BACK"}</span>
           <h2>{challengeToken ? (challengePurpose === "privileged_enrollment" ? (recoveryCodes.length ? "Save your recovery codes" : "Set up authenticator MFA") : "Verify your identity") : "Sign in to SAO Finance"}</h2>
           <p className="muted">{challengeToken ? (challengePurpose === "privileged_enrollment" ? (recoveryCodes.length ? "These one-time codes are shown only once. Store them securely before continuing." : "Your role requires MFA. Scan the QR code, then verify the six-digit code from your authenticator app.") : "Enter the six-digit code from your authenticator app.") : "Use your organization account to continue."}</p>
+          {resetNotice && !challengeToken && <div className="success-banner">{resetNotice}</div>}
           {!challengeToken ? (
             <>
               <label>Email address<input type="email" autoComplete="username" value={email} onChange={(event) => setEmail(event.target.value)} placeholder="name@company.com" required /></label>
@@ -197,6 +274,7 @@ function Login({
           {challengePurpose === "privileged_enrollment" && recoveryCodes.length > 0 && (
             <button className="primary-button full" type="button" onClick={onFinishRequiredMfa}>I saved my recovery codes — continue <span>→</span></button>
           )}
+          {!challengeToken && <><button type="button" className="text-button" onClick={() => { setResetMode("request"); setResetNotice(""); setResetError(""); }}>Forgot password?</button><button type="button" className="text-button" onClick={() => { setResetMode("verification-request"); setResetNotice(""); setResetError(""); }}>Resend email verification</button></>}
           {challengeToken && challengePurpose !== "privileged_enrollment" && (
             <div className="mfa-login-actions">
               <button type="button" className="text-button" onClick={() => setUseRecovery((value) => !value)}>{useRecovery ? "Use authenticator code" : "Use a recovery code"}</button>
@@ -211,10 +289,11 @@ function Login({
   );
 }
 
-function SecuritySettings({ api, user, onUserUpdate }: {
+function SecuritySettings({ api, user, onUserUpdate, onLogout }: {
   api: ApiClient;
   user: User;
   onUserUpdate: (user: User) => void;
+  onLogout: () => Promise<void>;
 }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -225,6 +304,63 @@ function SecuritySettings({ api, user, onUserUpdate }: {
   const [password, setPassword] = useState("");
   const [recoveryCode, setRecoveryCode] = useState("");
   const [useRecovery, setUseRecovery] = useState(false);
+  const [sessions, setSessions] = useState<DeviceSession[]>([]);
+  const [sessionsBusy, setSessionsBusy] = useState(false);
+  const [sessionMessage, setSessionMessage] = useState("");
+  const [activity, setActivity] = useState<SecurityActivity[]>([]);
+  const [activityBusy, setActivityBusy] = useState(false);
+
+  async function loadSessions() {
+    setSessionsBusy(true);
+    try {
+      setSessions(await api.get<DeviceSession[]>("/auth/sessions"));
+      setSessionMessage("");
+    } catch (err) {
+      setSessionMessage(err instanceof Error ? err.message : "Unable to load sessions");
+    } finally {
+      setSessionsBusy(false);
+    }
+  }
+
+  async function loadActivity() {
+    setActivityBusy(true);
+    try {
+      setActivity(await api.get<SecurityActivity[]>("/auth/security/activity"));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Unable to load security activity");
+    } finally {
+      setActivityBusy(false);
+    }
+  }
+
+  useEffect(() => { void loadSessions(); void loadActivity(); }, [api]);
+
+  async function revokeSession(sessionId: string) {
+    setSessionsBusy(true); setSessionMessage("");
+    try {
+      const selected = sessions.find((session) => session.id === sessionId);
+      await api.delete<void>(`/auth/sessions/${sessionId}`);
+      if (selected?.current) {
+        await onLogout();
+        return;
+      }
+      await loadSessions();
+      setSessionMessage("The selected session has been revoked.");
+    } catch (err) {
+      setSessionMessage(err instanceof Error ? err.message : "Unable to revoke session");
+    } finally { setSessionsBusy(false); }
+  }
+
+  async function revokeOtherSessions() {
+    setSessionsBusy(true); setSessionMessage("");
+    try {
+      const result = await api.delete<{ revoked_count: number }>("/auth/sessions/revoke-others");
+      await loadSessions();
+      setSessionMessage(`${result.revoked_count} other session(s) revoked. This session remains active.`);
+    } catch (err) {
+      setSessionMessage(err instanceof Error ? err.message : "Unable to revoke other sessions");
+    } finally { setSessionsBusy(false); }
+  }
 
   async function startEnrollment() {
     setBusy(true); setError(""); setMessage("");
@@ -280,6 +416,52 @@ function SecuritySettings({ api, user, onUserUpdate }: {
     <section className="panel data-panel security-panel">
       <div className="panel-heading"><div><span className="eyebrow">ACCOUNT PROTECTION</span><h3>Multi-factor authentication</h3></div><span className={user.mfa_enabled ? "healthy-badge" : "status"}>{user.mfa_enabled ? "Enabled" : "Not enabled"}</span></div>
       <div className="security-content">
+        <div className="session-management">
+          <div className="panel-heading">
+            <div><span className="eyebrow">RECENT ACCOUNT EVENTS</span><h4>Security activity</h4></div>
+            <button className="secondary-button" type="button" onClick={() => void loadActivity()} disabled={activityBusy}>Refresh</button>
+          </div>
+          <p className="muted">Recent authentication, password, MFA, and session events recorded for this account.</p>
+          {activityBusy && activity.length === 0 ? <div className="loading-line" /> : activity.length === 0 ? <p className="muted">No security activity recorded yet.</p> : (
+            <div className="session-list">
+              {activity.map((item) => (
+                <div className="security-status-row" key={item.id}>
+                  <span className="status-symbol">•</span>
+                  <div className="session-details">
+                    <strong>{item.action.replaceAll(".", " · ").replaceAll("_", " ")}</strong>
+                    <span>{new Date(item.created_at).toLocaleString()} · {item.resource_type}</span>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+        <div className="session-management">
+          <div className="panel-heading">
+            <div><span className="eyebrow">ACTIVE DEVICES</span><h4>Signed-in sessions</h4></div>
+            <button className="secondary-button" type="button" onClick={() => void loadSessions()} disabled={sessionsBusy}>Refresh</button>
+          </div>
+          <p className="muted">Review browsers and devices using your account. Revoking a session blocks its refresh token and invalidates its session-bound access tokens immediately.</p>
+          {sessionMessage && <div className="success-banner">{sessionMessage}</div>}
+          {sessionsBusy && sessions.length === 0 ? <div className="loading-line" /> : sessions.length === 0 ? <p className="muted">No session records found.</p> : (
+            <div className="session-list">
+              {sessions.map((session) => (
+                <div className="security-status-row" key={session.id}>
+                  <span className="status-symbol">{session.active ? "✓" : "○"}</span>
+                  <div className="session-details">
+                    <strong>{session.user_agent} {session.current ? "· This device" : ""}</strong>
+                    <span>{session.ip_address ?? "IP unavailable"} · Signed in {new Date(session.created_at).toLocaleString()}</span>
+                    <span>{session.active ? "Active" : session.revoked_at ? `Revoked ${new Date(session.revoked_at).toLocaleString()}` : "Expired"}</span>
+                  </div>
+                  {session.active && <button className="danger-button" type="button" onClick={() => void revokeSession(session.id)} disabled={sessionsBusy}>{session.current ? "Sign out this device" : "Revoke"}</button>}
+                </div>
+              ))}
+            </div>
+          )}
+          {sessions.some((session) => session.active && !session.current) && (
+            <button className="danger-button" type="button" onClick={() => void revokeOtherSessions()} disabled={sessionsBusy}>Sign out all other devices</button>
+          )}
+        </div>
         <p className="muted">Use an authenticator app as a second factor when signing in. Recovery codes are single-use and are displayed only when issued.</p>
         {error && <div className="error-banner">{error}</div>}
         {message && <div className="success-banner">{message}</div>}
@@ -413,6 +595,24 @@ export default function App() {
     } finally {
       setAuthBusy(false);
     }
+  }
+
+  async function requestPasswordReset(email: string) {
+    await api.post<{ message: string }>("/auth/password-reset/request", { email });
+  }
+
+  async function completePasswordReset(token: string, password: string) {
+    await api.post<{ message: string }>("/auth/password-reset/confirm", {
+      token, new_password: password,
+    });
+  }
+
+  async function requestEmailVerification(email: string) {
+    await api.post<{ message: string }>("/auth/email-verification/request", { email });
+  }
+
+  async function confirmEmailVerification(token: string) {
+    await api.post<{ message: string }>("/auth/email-verification/confirm", { token });
   }
 
   async function verifyMfa(code: string, recoveryCode?: string) {
@@ -740,6 +940,10 @@ export default function App() {
     onConfirmRequiredMfa={confirmRequiredMfa}
     onFinishRequiredMfa={() => void finishRequiredMfa()}
     onCancelMfa={cancelMfa}
+    onRequestPasswordReset={requestPasswordReset}
+    onCompletePasswordReset={completePasswordReset}
+    onRequestEmailVerification={requestEmailVerification}
+    onConfirmEmailVerification={confirmEmailVerification}
     challengeToken={mfaChallengeToken}
     challengePurpose={mfaChallengePurpose}
     requiredEnrollment={requiredEnrollment}
@@ -847,7 +1051,7 @@ export default function App() {
               </div>
             </>
           ) : tab === "security" ? (
-            <SecuritySettings api={api} user={user} onUserUpdate={setUser} />
+            <SecuritySettings api={api} user={user} onUserUpdate={setUser} onLogout={logout} />
           ) : (
             <section className="panel data-panel">
               <div className="panel-heading"><div><span className="eyebrow">{activeItem?.group.toUpperCase()}</span><h3>{activeItem?.label} directory</h3></div><span className="record-count">{loading ? "Loading…" : Array.isArray(data) ? `${data.length} records` : "Live data"}</span></div>

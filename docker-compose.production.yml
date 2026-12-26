@@ -1,0 +1,61 @@
+services:
+  db:
+    ports: !reset []
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:?Set POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER:?Set POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}
+      SAO_APP_PASSWORD: ${SAO_APP_PASSWORD:?Set SAO_APP_PASSWORD}
+    logging:
+      options:
+        max-size: "10m"
+        max-file: "5"
+  redis:
+    ports: !reset []
+    logging:
+      options:
+        max-size: "10m"
+        max-file: "5"
+  api:
+    ports: !override
+      - "127.0.0.1:8000:8000"
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=64m
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    environment:
+      APP_ENV: production
+      SECRET_KEY: ${SECRET_KEY:?Set SECRET_KEY}
+      MFA_ENCRYPTION_KEY: ${MFA_ENCRYPTION_KEY:?Set MFA_ENCRYPTION_KEY}
+      DATABASE_URL: postgresql+psycopg://sao_app:${SAO_APP_PASSWORD:?Set SAO_APP_PASSWORD}@db:5432/${POSTGRES_DB:?Set POSTGRES_DB}
+      MIGRATION_DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:?Set POSTGRES_USER}:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:?Set POSTGRES_DB}
+      REDIS_URL: redis://redis:6379/0
+      CORS_ORIGINS: ${CORS_ORIGINS:?Set CORS_ORIGINS}
+      FRONTEND_BASE_URL: ${FRONTEND_BASE_URL:?Set FRONTEND_BASE_URL}
+      METRICS_ENABLED: ${METRICS_ENABLED:-false}
+      METRICS_TOKEN: ${METRICS_TOKEN:-}
+      SMTP_HOST: ${SMTP_HOST:?Set SMTP_HOST}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USERNAME: ${SMTP_USERNAME:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SMTP_FROM_EMAIL: ${SMTP_FROM_EMAIL:?Set SMTP_FROM_EMAIL}
+      SMTP_USE_SSL: ${SMTP_USE_SSL:-false}
+      MMPAY_WEBHOOK_SECRET: ${MMPAY_WEBHOOK_SECRET:-}
+      PROMPTPAY_WEBHOOK_SECRET: ${PROMPTPAY_WEBHOOK_SECRET:-}
+    logging:
+      options:
+        max-size: "10m"
+        max-file: "5"
+  frontend:
+    build:
+      args:
+        VITE_API_BASE_URL: ${VITE_API_BASE_URL:?Set VITE_API_BASE_URL}
+    ports: !override
+      - "127.0.0.1:8080:8080"
+    logging:
+      options:
+        max-size: "10m"
+        max-file: "5"
