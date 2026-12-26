@@ -26,7 +26,7 @@ def upgrade() -> None:
         unique=True, postgresql_where=sa.text("branch_id IS NULL"),
     )
     op.create_index(
-        "uq_membership_user_org_branch",
+        "uq_membership_user_org_branch_not_null",
         "memberships", ["user_id", "organization_id", "branch_id"],
         unique=True, postgresql_where=sa.text("branch_id IS NOT NULL"),
     )
@@ -76,5 +76,5 @@ def downgrade() -> None:
     op.drop_index("ix_org_invitations_org_email", table_name="organization_invitations")
     op.drop_index("ix_organization_invitations_organization_id", table_name="organization_invitations")
     op.drop_table("organization_invitations")
-    op.drop_index("uq_membership_user_org_branch", table_name="memberships")
+    op.drop_index("uq_membership_user_org_branch_not_null", table_name="memberships")
     op.drop_index("uq_membership_user_org_null_branch", table_name="memberships")
