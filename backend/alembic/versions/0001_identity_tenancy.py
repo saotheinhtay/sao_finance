@@ -12,8 +12,8 @@ down_revision = None
 branch_labels = None
 depends_on = None
 
-organization_type = sa.Enum("holding", "partner", name="organization_type")
-membership_role = sa.Enum("super_admin", "finance_director", "auditor", "partner_admin", "branch_manager", "cashier", "member", name="membership_role")
+organization_type = postgresql.ENUM("holding", "partner", name="organization_type", create_type=False)
+membership_role = postgresql.ENUM("super_admin", "finance_director", "auditor", "partner_admin", "branch_manager", "cashier", "member", name="membership_role", create_type=False)
 
 def upgrade() -> None:
     bind = op.get_bind()
