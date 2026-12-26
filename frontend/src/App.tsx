@@ -122,6 +122,7 @@ function DataView({ data }: { data: unknown }) {
 
 function Login({
   onLogin, onVerifyMfa, onConfirmRequiredMfa, onFinishRequiredMfa, onCancelMfa,
+  onRequestPasswordReset, onCompletePasswordReset,
   challengeToken, challengePurpose, requiredEnrollment, error, busy,
 }: {
   onLogin: (email: string, password: string) => void;
@@ -129,6 +130,8 @@ function Login({
   onConfirmRequiredMfa: (code: string) => Promise<string[]>;
   onFinishRequiredMfa: () => void;
   onCancelMfa: () => void;
+  onRequestPasswordReset: (email: string) => Promise<void>;
+  onCompletePasswordReset: (token: string, password: string) => Promise<void>;
   challengeToken: string | null;
   challengePurpose: "login" | "privileged_enrollment" | null;
   requiredEnrollment: { secret: string; provisioning_uri: string; issuer: string } | null;
@@ -141,6 +144,13 @@ function Login({
   const [recoveryCode, setRecoveryCode] = useState("");
   const [useRecovery, setUseRecovery] = useState(false);
   const [recoveryCodes, setRecoveryCodes] = useState<string[]>([]);
+  const [resetMode, setResetMode] = useState<"login" | "request" | "complete">(() => new URLSearchParams(window.location.search).has("reset_token") ? "complete" : "login");
+  const [resetPassword, setResetPassword] = useState("");
+  const [resetConfirm, setResetConfirm] = useState("");
+  const [resetNotice, setResetNotice] = useState("");
+  const [resetError, setResetError] = useState("");
+  const [resetBusy, setResetBusy] = useState(false);
+  const resetToken = new URLSearchParams(window.location.search).get("reset_token") ?? "";
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     if (challengePurpose === "privileged_enrollment") {
@@ -151,6 +161,44 @@ function Login({
     if (challengeToken) onVerifyMfa(useRecovery ? "" : code, useRecovery ? recoveryCode : undefined);
     else onLogin(email, password);
   };
+  if (resetMode !== "login" && !challengeToken) {
+    return (
+      <main className="login-screen">
+        <div className="login-art"><div className="brand-mark large">S</div><div className="login-art-copy"><span className="eyebrow light">SAO HOLDING · ACCOUNT SECURITY</span><h1>Secure access.<br />Account recovery.</h1><p>Password reset links expire after 15 minutes and can be used only once.</p></div></div>
+        <div className="login-form-side">
+          <form className="login-card" onSubmit={async (event) => {
+            event.preventDefault(); setResetBusy(true); setResetError(""); setResetNotice("");
+            try {
+              if (resetMode === "request") {
+                await onRequestPasswordReset(email);
+                setResetNotice("If the account exists, password reset instructions will be sent.");
+              } else {
+                if (!resetToken) throw new Error("Password reset link is missing.");
+                if (resetPassword !== resetConfirm) throw new Error("Passwords do not match.");
+                await onCompletePasswordReset(resetToken, resetPassword);
+                setResetNotice("Password reset successfully. Sign in with your new password.");
+                setResetMode("login");
+                window.history.replaceState({}, "", window.location.pathname);
+              }
+            } catch (err) { setResetError(err instanceof Error ? err.message : "Account recovery failed"); }
+            finally { setResetBusy(false); }
+          }}>
+            <div className="brand-mark">S</div><span className="eyebrow">ACCOUNT RECOVERY</span>
+            <h2>{resetMode === "request" ? "Reset your password" : "Choose a new password"}</h2>
+            <p className="muted">{resetMode === "request" ? "Enter your account email. If it is registered, we will send a one-time recovery link." : "Use at least 12 characters. Your other sessions will be signed out after the reset."}</p>
+            {resetMode === "request" ? <label>Email address<input type="email" autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} placeholder="name@company.com" required /></label> : <>
+              <label>New password<input type="password" autoComplete="new-password" minLength={12} value={resetPassword} onChange={(event) => setResetPassword(event.target.value)} required /></label>
+              <label>Confirm new password<input type="password" autoComplete="new-password" minLength={12} value={resetConfirm} onChange={(event) => setResetConfirm(event.target.value)} required /></label>
+            </>}
+            {resetNotice && <div className="success-banner">{resetNotice}</div>}
+            {resetError && <div className="error-banner">{resetError}</div>}
+            <button className="primary-button full" type="submit" disabled={resetBusy || (resetMode === "request" ? !email : resetPassword.length < 12 || resetConfirm.length < 12)}>{resetBusy ? "Please wait…" : resetMode === "request" ? "Send reset instructions" : "Update password"} <span>→</span></button>
+            <button type="button" className="text-button" onClick={() => { setResetMode("login"); setResetNotice(""); setResetError(""); window.history.replaceState({}, "", window.location.pathname); }}>Back to sign in</button>
+          </form>
+        </div>
+      </main>
+    );
+  }
   return (
     <main className="login-screen">
       <div className="login-art">
@@ -197,6 +245,7 @@ function Login({
           {challengePurpose === "privileged_enrollment" && recoveryCodes.length > 0 && (
             <button className="primary-button full" type="button" onClick={onFinishRequiredMfa}>I saved my recovery codes — continue <span>→</span></button>
           )}
+          {!challengeToken && <button type="button" className="text-button" onClick={() => { setResetMode("request"); setResetNotice(""); setResetError(""); }}>Forgot password?</button>}
           {challengeToken && challengePurpose !== "privileged_enrollment" && (
             <div className="mfa-login-actions">
               <button type="button" className="text-button" onClick={() => setUseRecovery((value) => !value)}>{useRecovery ? "Use authenticator code" : "Use a recovery code"}</button>
@@ -413,6 +462,16 @@ export default function App() {
     } finally {
       setAuthBusy(false);
     }
+  }
+
+  async function requestPasswordReset(email: string) {
+    await api.post<{ message: string }>("/auth/password-reset/request", { email });
+  }
+
+  async function completePasswordReset(token: string, password: string) {
+    await api.post<{ message: string }>("/auth/password-reset/confirm", {
+      token, new_password: password,
+    });
   }
 
   async function verifyMfa(code: string, recoveryCode?: string) {
@@ -740,6 +799,8 @@ export default function App() {
     onConfirmRequiredMfa={confirmRequiredMfa}
     onFinishRequiredMfa={() => void finishRequiredMfa()}
     onCancelMfa={cancelMfa}
+    onRequestPasswordReset={requestPasswordReset}
+    onCompletePasswordReset={completePasswordReset}
     challengeToken={mfaChallengeToken}
     challengePurpose={mfaChallengePurpose}
     requiredEnrollment={requiredEnrollment}
