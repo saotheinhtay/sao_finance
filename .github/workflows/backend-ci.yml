@@ -28,7 +28,8 @@ jobs:
           --health-timeout 5s
           --health-retries 10
     env:
-      DATABASE_URL: postgresql+psycopg://sao:sao_test_password@localhost:5432/sao_finance_test
+      DATABASE_URL: postgresql+psycopg://sao_app:sao_app_test_password@localhost:5432/sao_finance_test
+      MIGRATION_DATABASE_URL: postgresql+psycopg://sao:sao_test_password@localhost:5432/sao_finance_test
       SECRET_KEY: ci-only-not-a-production-secret
     steps:
       - uses: actions/checkout@v4
@@ -41,6 +42,21 @@ jobs:
           pip install -r backend/requirements.txt
       - name: Compile backend
         run: python -m compileall -q backend
+      - name: Create non-superuser application role
+        env:
+          PGPASSWORD: sao_test_password
+        run: |
+          psql -h localhost -U sao -d sao_finance_test <<'SQL'
+          CREATE ROLE sao_app LOGIN PASSWORD 'sao_app_test_password' NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOREPLICATION NOBYPASSRLS;
+          GRANT CONNECT ON DATABASE sao_finance_test TO sao_app;
+          GRANT USAGE ON SCHEMA public TO sao_app;
+          GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO sao_app;
+          GRANT USAGE, SELECT, UPDATE ON ALL SEQUENCES IN SCHEMA public TO sao_app;
+          GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA public TO sao_app;
+          ALTER DEFAULT PRIVILEGES FOR ROLE sao IN SCHEMA public GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO sao_app;
+          ALTER DEFAULT PRIVILEGES FOR ROLE sao IN SCHEMA public GRANT USAGE, SELECT, UPDATE ON SEQUENCES TO sao_app;
+          ALTER DEFAULT PRIVILEGES FOR ROLE sao IN SCHEMA public GRANT EXECUTE ON FUNCTIONS TO sao_app;
+          SQL
       - name: Apply migrations
         working-directory: backend
         run: alembic upgrade head
