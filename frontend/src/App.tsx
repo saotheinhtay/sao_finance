@@ -494,7 +494,7 @@ export default function App() {
           ) : (
             <section className="panel data-panel">
               <div className="panel-heading"><div><span className="eyebrow">{activeItem?.group.toUpperCase()}</span><h3>{activeItem?.label} directory</h3></div><span className="record-count">{loading ? "Loading…" : Array.isArray(data) ? `${data.length} records` : "Live data"}</span></div>
-              {tab === "merchants" && (
+              {tab === "merchants" && organization?.role === "partner_admin" && (
                 <form className="invite-form" onSubmit={(event) => void createMerchant(event)}>
                   <div className="invite-form-heading">
                     <div><span className="eyebrow">MERCHANT ONBOARDING</span><strong>Register a merchant</strong><span>Partner administrators can attach a merchant to an active branch.</span></div>
@@ -510,7 +510,7 @@ export default function App() {
                   </div>
                 </form>
               )}
-              {tab === "partners" && organization?.type === "holding" && (
+              {tab === "partners" && organization?.type === "holding" && organization?.role === "super_admin" && (
                 <form className="invite-form" onSubmit={(event) => void createPartner(event)}>
                   <div className="invite-form-heading">
                     <div><span className="eyebrow">PARTNER ONBOARDING</span><strong>Create partner organization</strong><span>The initial partner administrator must already have a registered SAO Finance account.</span></div>
@@ -523,7 +523,7 @@ export default function App() {
                   </div>
                 </form>
               )}
-              {tab === "invitations" && (
+              {tab === "invitations" && organization?.role === "partner_admin" && (
                 <form className="invite-form" onSubmit={(event) => void createInvitation(event)}>
                   <div className="invite-form-heading">
                     <div><span className="eyebrow">TEAM ACCESS</span><strong>Invite a person</strong><span>Partner admins can invite branch managers, cashiers and members.</span></div>
