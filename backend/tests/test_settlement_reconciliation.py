@@ -10,6 +10,7 @@ from app.models.merchant import Merchant, MerchantStatus
 from app.models.payment_intent import PaymentIntent, PaymentIntentStatus
 from app.models.provider import PaymentAttempt, ProviderAttemptStatus, ProviderCode
 from app.models.settlement import SettlementBatch, SettlementBatchStatus
+from app.models.ledger import LedgerAccount, LedgerAccountType, JournalEntry
 
 client = TestClient(app)
 
@@ -54,12 +55,21 @@ def setup_settlement_case():
             status=ProviderAttemptStatus.SUCCEEDED,
         )
         db.add(attempt)
+        cash = LedgerAccount(
+            organization_id=org.id, code="CASH", name="Settlement Cash",
+            account_type=LedgerAccountType.ASSET, currency="MMK",
+        )
+        payable = LedgerAccount(
+            organization_id=org.id, code="MERCHANT-PAYABLE", name="Merchant Payable",
+            account_type=LedgerAccountType.LIABILITY, currency="MMK",
+        )
+        db.add_all([cash, payable])
         db.commit()
-        return org.id, importer.id, approver.id, attempt.id, f"provider-{suffix}"
+        return org.id, importer.id, approver.id, attempt.id, f"provider-{suffix}", cash.id, payable.id
 
 
 def test_settlement_import_match_and_separate_approver():
-    org_id, importer_id, approver_id, attempt_id, provider_ref = setup_settlement_case()
+    org_id, importer_id, approver_id, attempt_id, provider_ref, cash_id, payable_id = setup_settlement_case()
     importer_token = create_access_token(importer_id)
     approver_token = create_access_token(approver_id)
     statement_ref = f"statement-{uuid4().hex}"
@@ -82,6 +92,7 @@ def test_settlement_import_match_and_separate_approver():
 
     approved = client.post(
         f"/api/v1/organizations/{org_id}/settlements/batches/{batch_id}/approve",
+        json={"cash_account_id": str(cash_id), "merchant_payable_account_id": str(payable_id)},
         headers={"Authorization": f"Bearer {approver_token}"},
     )
     assert approved.status_code == 200
@@ -92,3 +103,6 @@ def test_settlement_import_match_and_separate_approver():
         batch = db.get(SettlementBatch, UUID(batch_id))
         assert attempt.status == ProviderAttemptStatus.SETTLED
         assert batch.status == SettlementBatchStatus.APPROVED
+        assert batch.journal_entry_id is not None
+        journal = db.get(JournalEntry, batch.journal_entry_id)
+        assert journal is not None
