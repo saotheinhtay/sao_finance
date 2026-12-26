@@ -1,4 +1,5 @@
 from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
 from app.api.health import router as health_router
 from app.api.auth import router as auth_router
 from app.api.organizations import router as organizations_router
@@ -13,6 +14,13 @@ from app.api.loyalty import router as loyalty_router
 from app.core.config import settings
 
 app = FastAPI(title=settings.app_name, version="1.0.0")
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=settings.cors_origin_list,
+    allow_credentials=False,
+    allow_methods=["GET", "POST", "PATCH", "PUT", "DELETE", "OPTIONS"],
+    allow_headers=["Authorization", "Content-Type", "X-Provider-Timestamp", "X-Provider-Signature"],
+)
 app.include_router(health_router)
 app.include_router(auth_router, prefix=settings.api_v1_prefix)
 app.include_router(organizations_router, prefix=settings.api_v1_prefix)
