@@ -10,6 +10,8 @@ def calculate_fee_quote(rule: CommissionRule, amount_minor: int,
     merchant_fee = (amount_minor * rule.merchant_fee_bps // 10000) + rule.merchant_fixed_fee_minor
     customer_fee = (amount_minor * rule.customer_fee_bps // 10000) + rule.customer_fixed_fee_minor
     partner_commission = (merchant_fee * rule.partner_share_bps // 10000) + rule.partner_fixed_fee_minor
+    if partner_commission > merchant_fee + customer_fee:
+        raise HTTPException(status_code=422, detail="Partner commission exceeds total collected fees")
     gross_platform_revenue = merchant_fee + customer_fee - partner_commission
     net_margin = gross_platform_revenue - estimated_provider_cost_minor
     return {
