@@ -15,6 +15,7 @@ Target branch: `develop`
 - [x] Separate non-superuser runtime DB role and privileged migration role.
 - [x] Redis per-IP login rate limiting and per-account timed lockout.
 - [x] One-time organization invitations for branch managers, cashiers, and members; invitation acceptance provisions memberships and member profiles.
+- [x] Database-enforced branch/organization consistency for branch-scoped memberships.
 - Remaining: email delivery integration, email verification/password reset, MFA enrollment/recovery, identity/audit RLS review, and independent security assessment.
 
 ## Phase 3 — Members, merchants, and POS
@@ -77,6 +78,14 @@ Target branch: `develop`
 - [x] Frontend CI: TypeScript/Vite build and frontend Docker build.
 - [ ] Execute migrations and bootstrap in the target deployment environment.
 - [ ] Complete provider certification, legal/compliance sign-off, and pilot acceptance testing.
+
+## Phase 14 — Security and financial integrity hardening
+- [x] Enforce that branch-scoped memberships reference a branch belonging to the same organization at the database level.
+- [x] Add PostgreSQL integration coverage for partner/branch authorization boundaries and cross-tenant member, merchant, and ledger directory access.
+- [ ] Add cross-tenant authorization integration tests for every tenant-owned API resource.
+- [ ] Add property-based tests for ledger balance, idempotency, and currency isolation (implementation committed; CI verification pending).
+- [x] Complete source-level identity, audit-event, and tenant RLS review; remediation findings are documented in PHASE_14_4_IDENTITY_AUDIT_RLS_REVIEW.md.
+- [ ] Run concurrency tests for invitation acceptance, POS idempotency, and settlement approval.
 
 ## Definition of done
 

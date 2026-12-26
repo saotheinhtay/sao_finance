@@ -2,7 +2,7 @@
 import enum
 import uuid
 from datetime import datetime, timezone
-from sqlalchemy import Boolean, DateTime, Enum, ForeignKey, Index, Integer, String, UniqueConstraint, text
+from sqlalchemy import Boolean, DateTime, Enum, ForeignKey, ForeignKeyConstraint, Index, Integer, String, UniqueConstraint, text
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from app.db.base import Base
@@ -36,7 +36,10 @@ class Organization(Base):
 
 class Branch(Base):
     __tablename__ = "branches"
-    __table_args__ = (UniqueConstraint("organization_id", "code", name="uq_branch_org_code"),)
+    __table_args__ = (
+        UniqueConstraint("organization_id", "code", name="uq_branch_org_code"),
+        UniqueConstraint("id", "organization_id", name="uq_branch_id_organization"),
+    )
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     organization_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("organizations.id", ondelete="RESTRICT"), nullable=False, index=True)
     name: Mapped[str] = mapped_column(String(160), nullable=False)
@@ -61,6 +64,12 @@ class User(Base):
 class Membership(Base):
     __tablename__ = "memberships"
     __table_args__ = (
+        ForeignKeyConstraint(
+            ["branch_id", "organization_id"],
+            ["branches.id", "branches.organization_id"],
+            name="fk_membership_branch_same_organization",
+            ondelete="RESTRICT",
+        ),
         Index("uq_membership_org_user_no_branch", "user_id", "organization_id", unique=True, postgresql_where=text("branch_id IS NULL")),
         Index("uq_membership_org_user_branch", "user_id", "organization_id", "branch_id", unique=True, postgresql_where=text("branch_id IS NOT NULL")),
         Index("ix_membership_org_role", "organization_id", "role"),
@@ -68,7 +77,7 @@ class Membership(Base):
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     user_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
     organization_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("organizations.id", ondelete="RESTRICT"), nullable=False, index=True)
-    branch_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("branches.id", ondelete="RESTRICT"), nullable=True, index=True)
+    branch_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), nullable=True, index=True)
     role: Mapped[MembershipRole] = mapped_column(Enum(MembershipRole, name="membership_role", values_callable=lambda items: [item.value for item in items]), nullable=False)
     is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)

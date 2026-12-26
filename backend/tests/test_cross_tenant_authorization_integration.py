@@ -1,0 +1,129 @@
+"""PostgreSQL integration tests for cross-tenant API authorization."""
+from uuid import uuid4
+
+import pytest
+from fastapi import HTTPException
+
+from app.api.organizations import require_branch_role, require_org_role
+from app.api.members import list_members
+from app.api.merchants import list_merchants
+from app.api.ledger import list_ledger_accounts
+from app.core.tenant import set_tenant_context
+from app.db.session import SessionLocal
+from app.models.identity import (
+    Branch, Membership, MembershipRole, Organization, OrganizationType, User,
+)
+
+
+def make_tenant_access_fixture():
+    suffix = uuid4().hex[:10].upper()
+    with SessionLocal() as db:
+        org_a = Organization(
+            organization_type=OrganizationType.PARTNER,
+            name=f"Authorization Partner A {suffix}",
+            code=f"AUTH-A-{suffix}",
+        )
+        org_b = Organization(
+            organization_type=OrganizationType.PARTNER,
+            name=f"Authorization Partner B {suffix}",
+            code=f"AUTH-B-{suffix}",
+        )
+        user = User(
+            email=f"tenant-auth-{suffix.lower()}@example.test",
+            full_name="Tenant Authorization Test",
+            password_hash="unused",
+        )
+        db.add_all([org_a, org_b, user])
+        db.flush()
+
+        set_tenant_context(db, org_a.id)
+        branch_a = Branch(
+            organization_id=org_a.id, name="Partner A Branch",
+            code=f"BA-{suffix}",
+        )
+        db.add(branch_a)
+        db.flush()
+        db.add_all([
+            Membership(
+                user_id=user.id, organization_id=org_a.id,
+                branch_id=None, role=MembershipRole.PARTNER_ADMIN,
+            ),
+            Membership(
+                user_id=user.id, organization_id=org_a.id,
+                branch_id=branch_a.id, role=MembershipRole.CASHIER,
+            ),
+        ])
+        db.commit()
+        return org_a.id, org_b.id, branch_a.id, user.id
+
+
+def test_partner_admin_cannot_access_another_partner_tenant():
+    org_a_id, org_b_id, _, user_id = make_tenant_access_fixture()
+    with SessionLocal() as db:
+        set_tenant_context(db, org_a_id)
+        user = db.get(User, user_id)
+        allowed = require_org_role(
+            db, user, org_a_id, {MembershipRole.PARTNER_ADMIN}
+        )
+        assert allowed.organization_id == org_a_id
+
+        with pytest.raises(HTTPException) as exc:
+            require_org_role(
+                db, user, org_b_id, {MembershipRole.PARTNER_ADMIN}
+            )
+        assert exc.value.status_code == 403
+
+
+def test_branch_cashier_cannot_access_a_different_tenant_branch():
+    org_a_id, org_b_id, branch_a_id, user_id = make_tenant_access_fixture()
+    with SessionLocal() as db:
+        set_tenant_context(db, org_a_id)
+        user = db.get(User, user_id)
+        allowed = require_branch_role(
+            db, user, org_a_id, branch_a_id, {MembershipRole.CASHIER}
+        )
+        assert allowed.branch_id == branch_a_id
+
+        with pytest.raises(HTTPException) as exc:
+            require_branch_role(
+                db, user, org_b_id, branch_a_id, {MembershipRole.CASHIER}
+            )
+        assert exc.value.status_code == 404
+
+
+def test_branch_only_cashier_cannot_use_partner_admin_member_directory():
+    org_a_id, _, _, user_id = make_tenant_access_fixture()
+    with SessionLocal() as db:
+        set_tenant_context(db, org_a_id)
+        user = db.get(User, user_id)
+        # Remove the organization-level grant; retain only branch cashier access.
+        set_tenant_context(db, org_a_id)
+        membership = db.query(Membership).filter(
+            Membership.user_id == user_id,
+            Membership.organization_id == org_a_id,
+            Membership.branch_id.is_(None),
+        ).one()
+        db.delete(membership)
+        db.commit()
+
+        with pytest.raises(HTTPException) as exc:
+            list_members(org_a_id, db=db, user=user)
+        assert exc.value.status_code == 403
+
+
+def test_financial_and_merchant_directories_deny_foreign_tenant_user():
+    org_a_id, org_b_id, _, user_id = make_tenant_access_fixture()
+    with SessionLocal() as db:
+        set_tenant_context(db, org_a_id)
+        user = db.get(User, user_id)
+        with pytest.raises(HTTPException) as members_exc:
+            list_members(org_b_id, db=db, user=user)
+        assert members_exc.value.status_code == 403
+
+        with pytest.raises(HTTPException) as merchants_exc:
+            list_merchants(org_b_id, db=db, user=user)
+        assert merchants_exc.value.status_code == 403
+
+        with pytest.raises(HTTPException) as ledger_exc:
+            list_ledger_accounts(org_b_id, db=db, user=user)
+        assert ledger_exc.value.status_code == 403
