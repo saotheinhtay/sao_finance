@@ -51,10 +51,19 @@ Target branch: develop
 - [x] Verify backend PostgreSQL migrations/tests and backend Docker build (run 52016570854 succeeded).
 - [x] Verify frontend TypeScript build, Playwright recovery E2E, and frontend Docker build (run 52016695486 succeeded).
 
+## Phase 18 — Email verification and account activation
+- [x] Add verified status and verification timestamp with backward-compatible migration defaults.
+- [x] Require verification for new self-service registrations before issuing normal login/MFA challenges or application tokens.
+- [x] Add 24-hour one-time verification links with Redis digest keys and atomic token consumption.
+- [x] Add generic, rate-limited verification resend and audit successful activation.
+- [x] Add frontend activation and resend flows with Playwright coverage.
+- [ ] Verify backend PostgreSQL migrations/tests and backend Docker build in CI.
+- [ ] Verify frontend TypeScript build, Playwright E2E, and frontend Docker build in CI.
+
 ## Remaining production gates
 - [ ] Independent security assessment and penetration testing.
 - [ ] Frontend E2E and role-specific operational workflows.
-- [ ] Email verification, password reset, and recovery communications.
+- [ ] Real SMTP delivery, domain authentication (SPF/DKIM/DMARC), and recovery communications.
 - [ ] Monitoring, alerting, encrypted offsite backups, and restore drills.
 - [ ] Live MMPay/PromptPay integration and provider certification.
 - [ ] Legal/compliance authorization, deployment hardening, load tests, and pilot acceptance.
