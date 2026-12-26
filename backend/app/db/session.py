@@ -15,6 +15,7 @@ def get_db() -> Generator[Session, None, None]:
         try:
             db.rollback()
             db.execute(text("SELECT set_config('app.current_organization_id', '', false)"))
+            db.execute(text("SELECT set_config('app.provider_webhook_mode', 'false', false)"))
             db.commit()
         except Exception:
             db.rollback()
