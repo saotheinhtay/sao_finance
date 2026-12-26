@@ -44,3 +44,24 @@ alembic upgrade head
 pytest
 ```
 The repository changes have not been executed in a provisioned runtime in this development session. CI/runtime verification is still required; do not treat this phase as production-ready.
+
+## Phase 2.2 — Organization administration and authorization
+
+Added on `develop`:
+- Holding-level super-admin authorization to create partner organizations.
+- Partner creation provisions an initial partner-admin membership for an existing user.
+- Partner-admin-only branch creation and branch listing.
+- Partner-admin membership assignment for operational roles only; partner admins cannot grant partner-admin or holding-level roles.
+- Branch managers and cashiers must be assigned to a branch belonging to the same partner.
+- Membership and branch administration writes create audit events.
+- Shared organization-role authorization helper checks active organization-level membership.
+
+Authorization is deny-by-default for these endpoints. Organization identifiers in URLs are never treated as proof of access; the authenticated user's membership is checked against the requested organization.
+
+## Bootstrap requirement
+
+The first holding organization and its first super-admin must be provisioned through a controlled, one-time operator procedure or reviewed database seed. Public registration intentionally cannot create privileged roles. Do not expose an unauthenticated "make me admin" endpoint.
+
+## Verification caveat
+
+Unit tests for the authorization helper have been added, but the repository has not been run against PostgreSQL or in CI during this change. Review the migration and execute the full test suite before using this in an environment with real users or financial data.
