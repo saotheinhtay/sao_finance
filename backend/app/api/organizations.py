@@ -6,6 +6,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 from app.api.deps import get_current_user
 from app.db.session import get_db
+from app.core.tenant import set_tenant_context
 from app.models.identity import (
     AuditEvent, Branch, Membership, MembershipRole, Organization,
     OrganizationType, User,
@@ -15,6 +16,7 @@ from app.schemas.organization import BranchCreate, MembershipCreate, PartnerCrea
 router = APIRouter(prefix="/organizations", tags=["organizations"])
 
 def require_org_role(db: Session, user: User, organization_id: UUID, roles: set[MembershipRole]) -> Membership:
+    set_tenant_context(db, organization_id)
     membership = db.scalar(select(Membership).where(
         Membership.user_id == user.id,
         Membership.organization_id == organization_id,
@@ -32,7 +34,8 @@ def require_branch_role(
     organization_id: UUID,
     branch_id: UUID,
     roles: set[MembershipRole],
-) -> Membership:
+ ) -> Membership:
+    set_tenant_context(db, organization_id)
     branch = db.scalar(select(Branch).where(
         Branch.id == branch_id,
         Branch.organization_id == organization_id,
