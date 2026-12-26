@@ -36,6 +36,20 @@ def upgrade() -> None:
             "WITH CHECK (organization_id::text = current_setting('app.current_organization_id', true))"
         )
 
+    op.execute("ALTER TABLE payment_attempts ENABLE ROW LEVEL SECURITY")
+    op.execute("ALTER TABLE payment_attempts FORCE ROW LEVEL SECURITY")
+    op.execute("""
+        CREATE POLICY tenant_isolation ON payment_attempts
+        USING (
+            organization_id::text = current_setting('app.current_organization_id', true)
+            OR current_setting('app.provider_webhook_mode', true) = 'true'
+        )
+        WITH CHECK (
+            organization_id::text = current_setting('app.current_organization_id', true)
+            OR current_setting('app.provider_webhook_mode', true) = 'true'
+        )
+    """)
+
     op.execute("ALTER TABLE journal_lines ENABLE ROW LEVEL SECURITY")
     op.execute("ALTER TABLE journal_lines FORCE ROW LEVEL SECURITY")
     op.execute("""
@@ -100,7 +114,7 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
-    for table in ["loyalty_tiers", "reward_definitions", "journal_lines", "settlement_lines"] + ORG_TABLES:
+    for table in ["payment_attempts", "loyalty_tiers", "reward_definitions", "journal_lines", "settlement_lines"] + ORG_TABLES:
         op.execute(f"DROP POLICY IF EXISTS tenant_isolation ON {table}")
         op.execute(f"ALTER TABLE {table} NO FORCE ROW LEVEL SECURITY")
         op.execute(f"ALTER TABLE {table} DISABLE ROW LEVEL SECURITY")
