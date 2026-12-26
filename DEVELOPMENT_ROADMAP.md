@@ -139,7 +139,7 @@ The software foundation is implemented in stages, but SAO Finance is not approve
 ## Phase 27 — Continuous security analysis and dependency hygiene
 - [x] Add scheduled CodeQL analysis for Python and JavaScript/TypeScript.
 - [x] Add weekly Dependabot updates for pip, npm, GitHub Actions, and Docker.
-- [ ] Verify CodeQL workflow execution and repository code-scanning availability.
+- [x] CodeQL Python and JavaScript/TypeScript analysis completed successfully (runs 52024992298 and 52024997983).
 - [ ] Review initial CodeQL findings and Dependabot update proposals.
 - [ ] Add SBOM generation, container vulnerability scanning, and signed release artifacts.
 - [ ] Pin third-party GitHub Actions to reviewed full commit SHAs.
