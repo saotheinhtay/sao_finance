@@ -125,3 +125,13 @@ The software foundation is implemented in stages, but SAO Finance is not approve
 - [x] Hash identity material in Redis keys and fail closed on Redis outages.
 - [x] Make limits configurable and test 429/Retry-After behavior, invalid settings, and Redis failure.
 - [ ] Tune limits using production traffic and provider contract quotas.
+
+## Phase 26 — Payment operation rate limiting
+- [x] Add atomic Redis fixed-window limits for new POS payment intents and provider attempts.
+- [x] Scope counters by organization and authenticated user while hashing identifiers in Redis keys.
+- [x] Return HTTP 429 with Retry-After; fail closed with HTTP 503 if Redis is unavailable.
+- [x] Preserve idempotent retries without consuming a new-operation allowance.
+- [x] Add unit coverage for thresholds, expiry metadata, Redis failure, and invalid limits.
+- [ ] Verify backend CI with rate-limit and payment integration tests.
+- [ ] Tune production limits from measured traffic and define monitored operational thresholds.
+
