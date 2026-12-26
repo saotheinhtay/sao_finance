@@ -27,7 +27,7 @@ def setup_pos_concurrency_case():
         cashier = User(
             email=f"pos-concurrency-{suffix.lower()}@example.test",
             full_name="POS Concurrency Cashier",
-            password_hash="unused",
+            password_hash="unused",\n            mfa_enabled=True,
         )
         db.add_all([org, cashier])
         db.flush()
