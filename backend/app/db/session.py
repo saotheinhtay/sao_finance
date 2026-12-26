@@ -14,7 +14,7 @@ def get_db() -> Generator[Session, None, None]:
     finally:
         try:
             db.rollback()
-            db.execute(text("RESET app.current_organization_id"))
+            db.execute(text("SELECT set_config('app.current_organization_id', '', false)"))
             db.commit()
         except Exception:
             db.rollback()
