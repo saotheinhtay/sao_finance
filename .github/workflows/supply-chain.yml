@@ -1,0 +1,73 @@
+name: Supply Chain Reports
+
+on:
+  push:
+    branches: [main, develop]
+    paths:
+      - "backend/**"
+      - "frontend/**"
+      - "Dockerfile.backend"
+      - "Dockerfile.frontend"
+      - ".github/workflows/supply-chain.yml"
+  pull_request:
+    branches: [main, develop]
+    paths:
+      - "backend/**"
+      - "frontend/**"
+      - "Dockerfile.backend"
+      - "Dockerfile.frontend"
+      - ".github/workflows/supply-chain.yml"
+  schedule:
+    - cron: "41 4 * * 2"
+
+permissions:
+  contents: read
+
+jobs:
+  build-scan-sbom:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+      - name: Build backend image
+        run: docker build -f Dockerfile.backend -t sao-finance-api:security-scan .
+      - name: Build frontend image
+        run: docker build -f Dockerfile.frontend --build-arg VITE_API_BASE_URL=https://example.invalid/api/v1 -t sao-finance-frontend:security-scan .
+      - name: Scan backend image for high and critical vulnerabilities
+        uses: aquasecurity/trivy-action@0.33.1
+        with:
+          image-ref: sao-finance-api:security-scan
+          format: json
+          output: trivy-backend.json
+          vuln-type: os,library
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: "0"
+      - name: Scan frontend image for high and critical vulnerabilities
+        uses: aquasecurity/trivy-action@0.33.1
+        with:
+          image-ref: sao-finance-frontend:security-scan
+          format: json
+          output: trivy-frontend.json
+          vuln-type: os,library
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: "0"
+      - name: Generate source SBOM
+        uses: anchore/sbom-action@v0
+        with:
+          path: .
+          format: cyclonedx-json
+          output-file: sao-finance-source.cdx.json
+          upload-artifact: false
+      - name: Upload security reports and SBOM
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: sao-finance-security-reports
+          path: |
+            trivy-backend.json
+            trivy-frontend.json
+            sao-finance-source.cdx.json
+          if-no-files-found: warn
+          retention-days: 30
