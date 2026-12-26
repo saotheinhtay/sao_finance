@@ -16,3 +16,6 @@ class MembershipCreate(BaseModel):
     user_id: UUID
     branch_id: UUID | None = None
     role: MembershipRole
+
+class BranchStatusUpdate(BaseModel):
+    is_active: bool
