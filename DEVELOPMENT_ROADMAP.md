@@ -48,7 +48,8 @@ Target branch: develop
 - [x] Reject access JWTs with stale token versions on every authenticated request.
 - [x] Add password-reset UI and Playwright browser coverage.
 - [x] Add PostgreSQL integration coverage for one-time reset, password replacement, session revocation, and replay rejection.
-- [ ] Verify Phase 17 backend/frontend CI before marking this phase validated.
+- [x] Verify backend PostgreSQL migrations/tests and backend Docker build (run 52016570854 succeeded).
+- [x] Verify frontend TypeScript build, Playwright recovery E2E, and frontend Docker build (run 52016695486 succeeded).
 
 ## Remaining production gates
 - [ ] Independent security assessment and penetration testing.
