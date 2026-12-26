@@ -19,6 +19,9 @@ class FakeSession:
         self.value = value
         self.statement = None
 
+    def execute(self, query, params=None):
+        return None
+
     def scalar(self, query):
         self.statement = query
         return self.value
@@ -92,6 +95,8 @@ def test_require_branch_role_checks_tenant_branch_and_active_membership():
     class BranchSession:
         def __init__(self):
             self.statements = []
+        def execute(self, query, params=None):
+            return None
         def scalar(self, query):
             self.statements.append(query)
             return branch if len(self.statements) == 1 else membership
@@ -118,6 +123,8 @@ def test_require_branch_role_checks_tenant_branch_and_active_membership():
 
 def test_require_branch_role_rejects_unknown_or_cross_tenant_branch():
     class MissingBranchSession:
+        def execute(self, query, params=None):
+            return None
         def scalar(self, query):
             return None
 
