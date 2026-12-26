@@ -46,3 +46,12 @@ def test_audit_events_reject_update_and_delete():
         persisted = db.get(AuditEvent, event_id)
         assert persisted is not None
         assert persisted.action == "test.append_only"
+
+        # Deleting a referenced actor must not SET NULL on immutable history.
+        with pytest.raises(DBAPIError):
+            db.delete(user)
+            db.flush()
+        db.rollback()
+        persisted = db.get(AuditEvent, event_id)
+        assert persisted is not None
+        assert persisted.actor_user_id == user.id
