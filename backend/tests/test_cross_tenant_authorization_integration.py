@@ -14,7 +14,7 @@ from app.api.providers import create_payment_attempt
 from app.api.ledger import list_journal_entries, reverse_journal_entry
 from app.models.merchant import Merchant, MerchantStatus
 from app.models.payment_intent import PaymentIntent, PaymentIntentStatus
-from app.models.ledger import JournalEntry
+from app.models.ledger import JournalEntry, JournalLine, LedgerAccount, LedgerAccountType
 from app.schemas.provider import PaymentAttemptCreate
 from app.schemas.ledger import JournalReverse
 from app.api.commercial import list_commission_rules, get_partner_subscription
@@ -186,12 +186,36 @@ def test_payment_provider_and_journal_routes_reject_foreign_tenant_resources():
             currency="MMK", status=PaymentIntentStatus.CREATED,
             expires_at=datetime.now(timezone.utc) + timedelta(minutes=10),
         ))
-        db.add(JournalEntry(
+        debit_account = LedgerAccount(
+            organization_id=org_b_id, code=f"TEST-CASH-{uuid4().hex[:8]}",
+            name="Foreign test cash", account_type=LedgerAccountType.ASSET,
+            currency="MMK",
+        )
+        credit_account = LedgerAccount(
+            organization_id=org_b_id, code=f"TEST-REV-{uuid4().hex[:8]}",
+            name="Foreign test revenue", account_type=LedgerAccountType.REVENUE,
+            currency="MMK",
+        )
+        db.add_all([debit_account, credit_account])
+        db.flush()
+        foreign_entry = JournalEntry(
             id=foreign_entry_id, organization_id=org_b_id,
             currency="MMK", idempotency_key=f"foreign-{uuid4().hex}",
             request_hash="a" * 64, description="Foreign tenant test entry",
             created_by_user_id=user_id,
-        ))
+        )
+        db.add(foreign_entry)
+        db.flush()
+        db.add_all([
+            JournalLine(
+                journal_entry_id=foreign_entry_id, account_id=debit_account.id,
+                line_number=1, debit_minor=1000, credit_minor=0,
+            ),
+            JournalLine(
+                journal_entry_id=foreign_entry_id, account_id=credit_account.id,
+                line_number=2, debit_minor=0, credit_minor=1000,
+            ),
+        ])
         db.commit()
 
     with SessionLocal() as db:
