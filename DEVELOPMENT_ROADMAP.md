@@ -82,7 +82,7 @@ Target branch: `develop`
 ## Phase 14 — Security and financial integrity hardening
 - [x] Enforce that branch-scoped memberships reference a branch belonging to the same organization at the database level.
 - [x] Add PostgreSQL integration coverage for partner/branch authorization boundaries and cross-tenant member, merchant, and ledger directory access.
-- [ ] Add cross-tenant authorization integration tests for every tenant-owned API resource.
+- [ ] Complete cross-tenant authorization integration tests for every tenant-owned API resource.\n- [x] Extend cross-tenant API denial coverage to commercial rules, subscriptions, settlements, loyalty programs, invitations, provider attempts, POS intent listing, and journal reversal/listing; see PHASE_14_6_CROSS_TENANT_API_TESTS.md.
 - [x] Add property-based tests for ledger balance, idempotency, and currency isolation (CI verified on commit 832422de).
 - [x] Complete source-level identity, audit-event, and tenant RLS review; remediation findings are documented in PHASE_14_4_IDENTITY_AUDIT_RLS_REVIEW.md.
 - [x] Add trusted authenticated-user context lifecycle and database-enforced append-only audit events.
@@ -92,7 +92,7 @@ Target branch: `develop`
 - [x] Complete tenant-scoped audit-event read/write policies, preserving private global authentication events.
 - [x] Add database guard and integration tests for holding-to-partner hierarchy boundaries.
 - [x] Add PostgreSQL concurrency integration tests for one-time invitation acceptance, POS idempotency-key replay, and settlement approval serialization.
-- [ ] Verify the concurrency tests in CI and resolve any race-condition failures.
+- [x] Verify invitation acceptance, POS idempotency replay, and settlement approval concurrency tests in CI (run 52012114698 succeeded after the POS tenant-context correction).
 
 ## Definition of done
 
