@@ -2,7 +2,7 @@ from uuid import uuid4
 import pytest
 from fastapi import HTTPException
 from sqlalchemy.dialects import postgresql
-from app.api.organizations import require_org_role
+from app.api.organizations import require_org_role, require_branch_role
 from app.models.identity import MembershipRole
 
 
@@ -79,3 +79,51 @@ def test_require_org_role_does_not_accept_branch_only_membership():
         compile_kwargs={"literal_binds": True},
     ))
     assert "memberships.branch_id IS NULL" in sql
+
+
+
+def test_require_branch_role_checks_tenant_branch_and_active_membership():
+    user_id = uuid4()
+    organization_id = uuid4()
+    branch_id = uuid4()
+    branch = type("B", (), {"id": branch_id})()
+    membership = object()
+
+    class BranchSession:
+        def __init__(self):
+            self.statements = []
+        def scalar(self, query):
+            self.statements.append(query)
+            return branch if len(self.statements) == 1 else membership
+
+    db = BranchSession()
+    result = require_branch_role(
+        db, type("U", (), {"id": user_id})(),
+        organization_id, branch_id, {MembershipRole.CASHIER},
+    )
+    assert result is membership
+    branch_sql = str(db.statements[0].compile(
+        dialect=postgresql.dialect(), compile_kwargs={"literal_binds": True}
+    ))
+    member_sql = str(db.statements[1].compile(
+        dialect=postgresql.dialect(), compile_kwargs={"literal_binds": True}
+    ))
+    assert str(branch_id) in branch_sql and str(organization_id) in branch_sql
+    assert "branches.is_active IS true" in branch_sql
+    assert str(user_id) in member_sql and str(organization_id) in member_sql
+    assert str(branch_id) in member_sql
+    assert "memberships.is_active IS true" in member_sql
+    assert "memberships.role IN" in member_sql
+
+
+def test_require_branch_role_rejects_unknown_or_cross_tenant_branch():
+    class MissingBranchSession:
+        def scalar(self, query):
+            return None
+
+    with pytest.raises(HTTPException) as exc:
+        require_branch_role(
+            MissingBranchSession(), type("U", (), {"id": uuid4()})(),
+            uuid4(), uuid4(), {MembershipRole.CASHIER},
+        )
+    assert exc.value.status_code == 404
