@@ -77,12 +77,14 @@ def test_refresh_session_rls_limits_pre_auth_lookup_to_presented_hash():
         )
         session_b = RefreshSession(
             user_id=user_b.id, token_hash=hash_refresh_token(raw_b),
-            expires_at=__import__("datetime").datetime.now(
-                __import__("datetime").timezone.utc
-            ) + __import__("datetime").timedelta(days=1),
+            expires_at=datetime.now(timezone.utc) + timedelta(days=1),
         )
-        db.add_all([session_a, session_b])
+        db.add(session_a)
         set_user_context(db, user_a.id)
+        db.commit()
+
+        db.add(session_b)
+        set_user_context(db, user_b.id)
         db.commit()
 
         db.execute(text("SELECT set_config('app.current_user_id', '', false)"))
