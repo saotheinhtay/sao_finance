@@ -218,6 +218,18 @@ class MFARecoveryInput(BaseModel):
     code: str = Field(pattern=r"^\d{6}$")
 
 
+class MFAEnrollmentChallengeInput(BaseModel):
+    challenge_token: str
+
+
+class MFAEnrollmentConfirmInput(MFAEnrollmentChallengeInput):
+    code: str = Field(pattern=r"^\\d{6}$")
+
+
+class MFARequiredTokenOutput(TokenOutput):
+    recovery_codes: list[str]
+
+
 @router.post("/register", response_model=TokenOutput, status_code=status.HTTP_201_CREATED)
 def register(payload: RegisterInput, db: Session = Depends(get_db)):
     email = payload.email.lower()
@@ -319,7 +331,8 @@ def login_mfa(payload: MFALoginInput, request: Request, db: Session = Depends(ge
 
 
 @router.post("/mfa/required/enroll", response_model=MFAEnrollOutput)
-def mfa_required_enroll(payload: MFAEnrollmentChallengeInput, db: Session = Depends(get_db)):
+def mfa_required_enroll(payload: MFAEnrollmentChallengeInput, request: Request, db: Session = Depends(get_db)):
+    _enforce_login_rate_limit(request)
     """Start mandatory MFA enrollment without issuing a normal access token."""
     user_id, _ = _decode_mfa_challenge(payload.challenge_token, "privileged_enrollment")
     user = db.scalar(select(User).where(User.id == user_id).with_for_update())
@@ -340,11 +353,12 @@ def mfa_required_enroll(payload: MFAEnrollmentChallengeInput, db: Session = Depe
     )
 
 
-@router.post("/mfa/required/confirm", response_model=TokenOutput)
-def mfa_required_confirm(payload: MFAEnrollmentConfirmInput, db: Session = Depends(get_db)):
+@router.post("/mfa/required/confirm", response_model=MFARequiredTokenOutput)
+def mfa_required_confirm(payload: MFAEnrollmentConfirmInput, request: Request, db: Session = Depends(get_db)):
     """Confirm mandatory enrollment and issue tokens only after verified TOTP."""
-    _enforce_login_rate_limit  # Keep this endpoint behind the shared auth limiter below.
+    _enforce_login_rate_limit(request)
     user_id, challenge_id = _decode_mfa_challenge(payload.challenge_token, "privileged_enrollment")
+    _enforce_mfa_attempt_limit(user_id)
     user = db.scalar(select(User).where(User.id == user_id).with_for_update())
     if not user or not user.is_active or user.mfa_enabled or not user.mfa_pending_secret_encrypted:
         raise HTTPException(status_code=401, detail="MFA enrollment challenge is invalid or expired")
@@ -468,10 +482,13 @@ def refresh(payload: RefreshInput, db: Session = Depends(get_db)):
     if not session or session.revoked_at or session.expires_at <= now:
         raise HTTPException(status_code=401, detail="Refresh token is invalid or expired")
     if user.mfa_enabled:
-        # MFA-enrolled accounts must not retain a refresh path created before MFA was enabled.
         session.revoked_at = now
         db.commit()
         raise HTTPException(status_code=401, detail="Please sign in again with MFA")
+    if user_requires_mfa(db, user.id):
+        session.revoked_at = now
+        db.commit()
+        raise HTTPException(status_code=401, detail="Privileged accounts must complete MFA enrollment before refreshing sessions")
     session.revoked_at = now
     tokens = _issue_tokens(user, db)
     db.add(AuditEvent(actor_user_id=user.id, action="auth.refresh", resource_type="refresh_session", resource_id=str(session.id)))
