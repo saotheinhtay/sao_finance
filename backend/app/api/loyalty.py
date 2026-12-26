@@ -10,12 +10,13 @@ from app.api.organizations import require_branch_role, require_org_role
 from app.db.session import get_db
 from app.models.identity import AuditEvent, MembershipRole, User
 from app.models.member import Member, MemberStatus
+from app.models.payment_intent import PaymentIntent, PaymentIntentStatus
 from app.models.loyalty import (
     LoyaltyProgram, LoyaltyTier, PointTransaction, PointTransactionType,
     RewardDefinition, RewardRedemption, RewardRedemptionStatus,
 )
 from app.schemas.loyalty import (
-    LoyaltyProgramCreate, LoyaltyTierCreate, RewardDefinitionCreate, RewardRedeemCreate,
+    LoyaltyProgramCreate, LoyaltyTierCreate, RewardDefinitionCreate, RewardRedeemCreate, VoucherApplyRequest,
 )
 
 router = APIRouter(prefix="/organizations", tags=["loyalty"])
@@ -222,29 +223,62 @@ def redeem_reward(organization_id: UUID, payload: RewardRedeemCreate,
 
 @router.post("/{organization_id}/branches/{branch_id}/loyalty/vouchers/{voucher_code}/redeem")
 def redeem_voucher_at_pos(organization_id: UUID, branch_id: UUID, voucher_code: str,
+                          payload: VoucherApplyRequest,
                           db: Session = Depends(get_db),
                           user: User = Depends(get_current_user)):
     require_branch_role(
         db, user, organization_id, branch_id,
         {MembershipRole.CASHIER, MembershipRole.BRANCH_MANAGER},
     )
+    intent = db.scalar(select(PaymentIntent).where(
+        PaymentIntent.id == payload.payment_intent_id,
+        PaymentIntent.organization_id == organization_id,
+        PaymentIntent.branch_id == branch_id,
+    ).with_for_update())
+    if not intent:
+        raise HTTPException(status_code=404, detail="Payment intent not found in this branch")
     voucher = db.scalar(select(RewardRedemption).where(
         RewardRedemption.organization_id == organization_id,
         RewardRedemption.voucher_code == voucher_code,
     ).with_for_update())
     if not voucher:
         raise HTTPException(status_code=404, detail="Reward voucher not found")
+    if voucher.status == RewardRedemptionStatus.REDEEMED:
+        if voucher.applied_to_payment_intent_id == intent.id:
+            return {"voucher_code": voucher.voucher_code, "status": voucher.status.value,
+                    "discount_minor": voucher.discount_minor,
+                    "payment_intent_id": str(intent.id), "amount_minor": intent.amount_minor}
+        raise HTTPException(status_code=409, detail="Reward voucher has already been used")
     if voucher.status != RewardRedemptionStatus.ISSUED:
         raise HTTPException(status_code=409, detail="Reward voucher is not available")
-    if voucher.expires_at <= datetime.now(timezone.utc):
+    now = datetime.now(timezone.utc)
+    if voucher.expires_at <= now:
         voucher.status = RewardRedemptionStatus.EXPIRED
         db.commit()
         raise HTTPException(status_code=409, detail="Reward voucher has expired")
+    if intent.member_id != voucher.member_id:
+        raise HTTPException(status_code=403, detail="Voucher belongs to a different member")
+    if intent.status != PaymentIntentStatus.CREATED or intent.discount_minor != 0 or intent.amount_minor != intent.subtotal_minor:
+        raise HTTPException(status_code=409, detail="Voucher must be applied before payment submission")
+    reward = db.get(RewardDefinition, voucher.reward_id)
+    program = db.get(LoyaltyProgram, voucher.program_id)
+    if not reward or not program or not program.is_active or program.currency != intent.currency:
+        raise HTTPException(status_code=409, detail="Reward is not valid for this payment currency")
+    discount = intent.subtotal_minor * reward.discount_bps // 10000
+    if reward.max_discount_minor > 0:
+        discount = min(discount, reward.max_discount_minor)
+    if discount <= 0 or discount >= intent.subtotal_minor:
+        raise HTTPException(status_code=409, detail="Reward does not produce a valid discount for this order")
+    intent.discount_minor = discount
+    intent.amount_minor = intent.subtotal_minor - discount
     voucher.status = RewardRedemptionStatus.REDEEMED
-    voucher.redeemed_at = datetime.now(timezone.utc)
+    voucher.applied_to_payment_intent_id = intent.id
+    voucher.discount_minor = discount
+    voucher.redeemed_at = now
     db.add(AuditEvent(actor_user_id=user.id, organization_id=organization_id,
-                      action="loyalty.voucher.redeem_at_pos",
+                      action="loyalty.voucher.apply_at_pos",
                       resource_type="reward_redemption", resource_id=str(voucher.id)))
     db.commit()
     return {"voucher_code": voucher.voucher_code, "status": voucher.status.value,
-            "redeemed_at": voucher.redeemed_at.isoformat()}
+            "discount_minor": discount, "subtotal_minor": intent.subtotal_minor,
+            "amount_minor": intent.amount_minor, "payment_intent_id": str(intent.id)}
