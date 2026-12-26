@@ -99,6 +99,7 @@ def test_only_holding_super_admin_can_provision_child_partner():
         partner.parent_id = holding_a.id
         db.add(Membership(user_id=admin.id, organization_id=holding_a.id,
                           role=MembershipRole.SUPER_ADMIN))
+        set_user_context(db, admin.id)
         db.commit()
 
         # A holding admin cannot use another holding's parent scope.
