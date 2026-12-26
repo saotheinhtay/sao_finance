@@ -2,6 +2,7 @@
 from datetime import datetime, timedelta, timezone
 from uuid import UUID, uuid4
 from fastapi.testclient import TestClient
+from sqlalchemy import func, select
 from app.db.session import SessionLocal
 from app.main import app
 from app.core.security import create_access_token
@@ -107,13 +108,11 @@ def test_member_points_tier_redemption_and_pos_discount():
     with SessionLocal() as db:
         intent = db.get(PaymentIntent, intent_id)
         voucher = db.scalar(
-            __import__("sqlalchemy").select(RewardRedemption).where(
-                RewardRedemption.voucher_code == voucher_code
-            )
+            select(RewardRedemption).where(RewardRedemption.voucher_code == voucher_code)
         )
-        balance = db.query(PointTransaction).filter(
+        balance = db.scalar(select(func.sum(PointTransaction.points_delta)).where(
             PointTransaction.member_id == member_id
-        ).with_entities(__import__("sqlalchemy").func.sum(PointTransaction.points_delta)).scalar()
+        ))
         assert intent.amount_minor == 9500
         assert intent.discount_minor == 500
         assert voucher.applied_to_payment_intent_id == intent_id
