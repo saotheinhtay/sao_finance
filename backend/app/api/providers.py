@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session
 from app.api.deps import get_current_user
 from app.api.organizations import require_branch_role
 from app.core.config import settings
+from app.core.tenant import set_tenant_context
 from app.db.session import get_db
 from app.models.identity import AuditEvent, MembershipRole, User
 from app.models.payment_intent import PaymentIntent, PaymentIntentStatus
@@ -43,6 +44,7 @@ def create_payment_attempt(organization_id: UUID, intent_id: UUID,
                            payload: PaymentAttemptCreate,
                            db: Session = Depends(get_db),
                            user: User = Depends(get_current_user)):
+    set_tenant_context(db, organization_id)
     intent = db.scalar(select(PaymentIntent).where(
         PaymentIntent.id == intent_id,
         PaymentIntent.organization_id == organization_id,
@@ -174,6 +176,7 @@ async def receive_provider_webhook(provider_code: str, request: Request,
     ).with_for_update())
     if not attempt:
         raise HTTPException(status_code=404, detail="Provider payment attempt not found")
+    set_tenant_context(db, attempt.organization_id)
     target_status = ProviderAttemptStatus.SUCCEEDED if outcome == "succeeded" else ProviderAttemptStatus.FAILED
     if attempt.status != ProviderAttemptStatus.PENDING and attempt.status != target_status:
         raise HTTPException(status_code=409, detail="Provider attempt is already in a different terminal state")
