@@ -75,7 +75,7 @@ Target branch: develop
 - [x] Destructive restore requires explicit confirmation and checksum validation.
 - [x] Retention defaults to dry-run, keeps newest verified backup sets, and preserves unverified files.
 - [x] Add shell syntax and retention safety tests to CI.
-- [ ] Verify Phase 22 CI before marking validation complete.
+- [x] Backup shell syntax, retention safety, PostgreSQL migrations, backend tests, and Docker build passed (run 52023603744: https://github.com/saotheinhtay/sao_finance/actions/runs/52023603744).
 - [ ] Configure production scheduling, monitoring, offsite replication, approved retention, and RPO/RTO.
 - [ ] Complete an operator-led restore drill from an offsite encrypted backup.
 
@@ -90,3 +90,14 @@ Target branch: develop
 ## Definition of done
 
 The software foundation is implemented in stages, but SAO Finance is not approved for production money movement. Do not enable custody, stored value, transfers, FX, cash-in, or cash-out without applicable legal authorization and licensed-provider arrangements.
+
+## Phase 23 — Production deployment hardening
+- [x] Add production Compose overlay that keeps PostgreSQL and Redis private and binds API/frontend upstreams to loopback.
+- [x] Run API container read-only with bounded /tmp, dropped Linux capabilities, and no-new-privileges.
+- [x] Parameterize database administrator/runtime credentials; initialize runtime role from environment rather than hard-coded SQL password.
+- [x] Enforce production startup validation for JWT secret, Fernet MFA key, HTTPS CORS/frontend URL, SMTP configuration, and metrics token.
+- [x] Add production configuration tests and CI validation for the production Compose overlay and role initialization.
+- [ ] Verify final Phase 23 CI on latest develop commit.
+- [ ] Configure TLS reverse proxy, DNS, host firewall, external secrets, production SMTP, and deployment-specific resource sizing.
+- [ ] Run production-like security, load, backup/restore, and failover drills.
+
