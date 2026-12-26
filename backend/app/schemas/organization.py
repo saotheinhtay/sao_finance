@@ -19,3 +19,7 @@ class MembershipCreate(BaseModel):
 
 class BranchStatusUpdate(BaseModel):
     is_active: bool
+
+
+class PartnerStatusUpdate(BaseModel):
+    is_active: bool
