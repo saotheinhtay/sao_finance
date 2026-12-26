@@ -223,7 +223,7 @@ class MFAEnrollmentChallengeInput(BaseModel):
 
 
 class MFAEnrollmentConfirmInput(MFAEnrollmentChallengeInput):
-    code: str = Field(pattern=r"^\\d{6}$")
+    code: str = Field(pattern=r"^\d{6}$")
 
 
 class MFARequiredTokenOutput(TokenOutput):
