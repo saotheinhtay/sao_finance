@@ -14,3 +14,11 @@ class SettlementBatchCreate(BaseModel):
     currency: Literal["MMK", "THB"]
     statement_date: datetime
     lines: list[SettlementLineCreate] = Field(min_length=1, max_length=10000)
+
+
+from uuid import UUID
+
+
+class SettlementApproval(BaseModel):
+    cash_account_id: UUID
+    merchant_payable_account_id: UUID
