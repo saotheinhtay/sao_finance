@@ -12,9 +12,9 @@ down_revision = "0004_merchants"
 branch_labels = None
 depends_on = None
 
-payment_intent_status = sa.Enum(
+payment_intent_status = postgresql.ENUM(
     "created", "submitted", "succeeded", "failed", "cancelled", "expired",
-    name="payment_intent_status",
+    name="payment_intent_status", create_type=False,
 )
 
 
