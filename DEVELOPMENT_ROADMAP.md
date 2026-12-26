@@ -22,9 +22,10 @@
 - Subscription plan and entitlement foundations.
 
 ## Phase 4 — Financial core
-- Ledger account model and double-entry posting service.
-- Idempotency, reversal workflow, currency separation.
-- Financial invariants and property-based tests.
+- [x] Tenant-scoped chart of accounts for MMK and THB.
+- [x] Double-entry journal posting with positive integer minor units, per-entry currency consistency, idempotency, and reversal entries.
+- [x] Database-enforced journal immutability and deferred balance constraints.
+- Remaining: ledger posting integration with verified provider settlement, account balance projections, financial property-based and end-to-end tests, period close, and reconciliation.
 
 ## Phase 5 — Provider integrations
 - Provider adapter interfaces and sandbox contract tests.
