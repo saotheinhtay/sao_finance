@@ -20,6 +20,13 @@ def upgrade() -> None:
         DECLARE
             parent_type text;
         BEGIN
+            IF TG_OP = 'UPDATE'
+               AND OLD.organization_type IS DISTINCT FROM NEW.organization_type
+               AND EXISTS (SELECT 1 FROM organizations WHERE parent_id = OLD.id) THEN
+                RAISE EXCEPTION 'an organization with children cannot change its organization type'
+                    USING ERRCODE = '23514';
+            END IF;
+
             IF NEW.parent_id IS NULL THEN
                 RETURN NEW;
             END IF;
