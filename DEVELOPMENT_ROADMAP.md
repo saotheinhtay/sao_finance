@@ -16,7 +16,7 @@ Target branch: `develop`
 - [x] Redis per-IP login rate limiting and per-account timed lockout.
 - [x] One-time organization invitations for branch managers, cashiers, and members; invitation acceptance provisions memberships and member profiles.
 - [x] Database-enforced branch/organization consistency for branch-scoped memberships.
-- Remaining: email delivery integration, email verification/password reset, MFA enrollment/recovery, audit-event read-access policy, and independent security assessment.
+- Remaining: email delivery integration, email verification/password reset, MFA enrollment/recovery, and independent security assessment.
 
 ## Phase 3 — Members, merchants, and POS
 - [x] Partner member enrollment and paginated member directory.
@@ -89,7 +89,8 @@ Target branch: `develop`
 - [x] Enable user-scoped membership discovery and selected-tenant membership RLS.
 - [x] Enable refresh-session RLS with one-token pre-auth lookup and authenticated owner-scoped rotation/logout.
 - [x] Make audit actor/organization references RESTRICT so deletes cannot rewrite immutable audit rows; clear pooled context before and after each request.
-- [ ] Complete audit-event access policies and organization hierarchy authorization tests.
+- [x] Complete tenant-scoped audit-event read/write policies, preserving private global authentication events.
+- [x] Add database guard and integration tests for holding-to-partner hierarchy boundaries.
 - [ ] Run concurrency tests for invitation acceptance, POS idempotency, and settlement approval.
 
 ## Definition of done
