@@ -235,7 +235,7 @@ def register(payload: RegisterInput, db: Session = Depends(get_db)):
 @router.post("/login", response_model=LoginOutput)
 def login(payload: LoginInput, request: Request, db: Session = Depends(get_db)):
     _enforce_login_rate_limit(request)
-    user = db.scalar(select(User).where(User.email == payload.email.lower()))
+    user = db.scalar(select(User).where(User.email == payload.email.lower()).with_for_update())
     now = datetime.now(timezone.utc)
     if not user or not user.is_active:
         raise HTTPException(status_code=401, detail="Invalid email or password")
