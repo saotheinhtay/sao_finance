@@ -80,3 +80,41 @@ def send_password_reset_email(recipient: str, token: str) -> None:
             if settings.smtp_username:
                 server.login(settings.smtp_username, settings.smtp_password or "")
             server.send_message(message)
+
+
+def send_security_alert_email(recipient: str, subject: str, details: str) -> None:
+    """Send a security notification without including secrets or authentication tokens."""
+    from html import escape
+
+    if not settings.smtp_host or not settings.smtp_from_email:
+        raise RuntimeError("Security alert email delivery is not configured")
+    message = EmailMessage()
+    message["Subject"] = subject
+    message["From"] = settings.smtp_from_email
+    message["To"] = recipient
+    message.set_content(
+        "A security-related change was detected on your SAO Finance account.\\n\\n"
+        f"{details}\\n\\n"
+        "If you do not recognize this activity, sign in, review Account security, "
+        "revoke unfamiliar sessions, and change your password."
+    )
+    message.add_alternative(
+        "<p>A security-related change was detected on your SAO Finance account.</p>"
+        f"<p>{escape(details)}</p>"
+        "<p>If you do not recognize this activity, sign in, review Account security, "
+        "revoke unfamiliar sessions, and change your password.</p>",
+        subtype="html",
+    )
+    if settings.smtp_use_ssl:
+        with smtplib.SMTP_SSL(settings.smtp_host, settings.smtp_port, timeout=10) as server:
+            if settings.smtp_username:
+                server.login(settings.smtp_username, settings.smtp_password or "")
+            server.send_message(message)
+    else:
+        with smtplib.SMTP(settings.smtp_host, settings.smtp_port, timeout=10) as server:
+            server.ehlo()
+            server.starttls()
+            server.ehlo()
+            if settings.smtp_username:
+                server.login(settings.smtp_username, settings.smtp_password or "")
+            server.send_message(message)
