@@ -1,4 +1,4 @@
-from app.models.identity import AuditEvent, Branch, Membership, MembershipRole, Organization, OrganizationType, RefreshSession, User
+from app.models.identity import MFARecoveryCode, AuditEvent, Branch, Membership, MembershipRole, Organization, OrganizationType, RefreshSession, User
 from app.models.member import Member, MemberStatus
 from app.models.merchant import Merchant, MerchantStatus
 from app.models.payment_intent import PaymentIntent, PaymentIntentStatus
@@ -10,6 +10,6 @@ from app.models.loyalty import LoyaltyProgram, LoyaltyTier, PointTransaction, Po
 from app.models.invitation import OrganizationInvitation
 
 __all__ = [
-    "AuditEvent", "Branch", "Membership", "MembershipRole", "Organization",
+    "MFARecoveryCode", "AuditEvent", "Branch", "Membership", "MembershipRole", "Organization",
     "OrganizationType", "RefreshSession", "User", "Member", "MemberStatus", "Merchant", "MerchantStatus", "PaymentIntent", "PaymentIntentStatus", "JournalEntry", "JournalLine", "LedgerAccount", "LedgerAccountType", "PaymentAttempt", "ProviderAttemptStatus", "ProviderCode", "ProviderWebhookEvent", "CommissionRule", "OrganizationSubscription", "SubscriptionPlan", "SubscriptionStatus", "SettlementBatch", "SettlementBatchStatus", "SettlementLine", "SettlementLineStatus", "LoyaltyProgram", "LoyaltyTier", "PointTransaction", "PointTransactionType", "RewardDefinition", "RewardRedemption", "RewardRedemptionStatus", "OrganizationInvitation",
 ]
