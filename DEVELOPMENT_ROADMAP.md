@@ -177,4 +177,7 @@ The next delivery milestone prioritizes the operating platform in this order. MM
 - [x] Add tests for branch deactivation audit, idempotent repeated state changes, and cross-partner branch isolation.
 - [x] Add partner-admin frontend controls to create branches and activate/deactivate them.
 - [ ] Add role-specific browser tests for branch lifecycle controls.
-- [ ] Extend partner lifecycle controls and operational branch assignment review.
+- [x] Add holding-super-admin partner activation/suspension API with tenant-scoped row locking, idempotency, and audit events.
+- [x] Include inactive partners in the holding directory and add partner lifecycle controls.
+- [x] Add partner-admin branch creation and lifecycle browser workflow coverage.
+- [ ] Review operational branch assignments and add holding/partner lifecycle browser coverage.
