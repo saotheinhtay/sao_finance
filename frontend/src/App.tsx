@@ -170,6 +170,12 @@ export default function App() {
   const [merchantPhone, setMerchantPhone] = useState("");
   const [merchantEmail, setMerchantEmail] = useState("");
   const [merchantBusy, setMerchantBusy] = useState(false);
+  const [paymentMerchantId, setPaymentMerchantId] = useState("");
+  const [paymentAmount, setPaymentAmount] = useState("");
+  const [paymentCurrency, setPaymentCurrency] = useState<"MMK" | "THB">("MMK");
+  const [paymentMemberId, setPaymentMemberId] = useState("");
+  const [paymentBusy, setPaymentBusy] = useState(false);
+  const [paymentResult, setPaymentResult] = useState<DataObject | null>(null);
 
   const organization = organizations.find((item) => item.organization_id === organizationId);
 
@@ -196,6 +202,48 @@ export default function App() {
       setAuthError(err instanceof Error ? err.message : "Unable to sign in");
     } finally {
       setAuthBusy(false);
+    }
+  }
+
+  async function createPayment(event: FormEvent) {
+    event.preventDefault();
+    if (!organizationId || !paymentMerchantId || !paymentAmount) return;
+    const branchId = String((data as DataObject | null)?.branch_id ?? "");
+    if (!branchId) return;
+    const amount = Number(paymentAmount);
+    if (!Number.isSafeInteger(amount) || amount <= 0) {
+      setError("Enter a valid amount in currency minor units.");
+      return;
+    }
+    setPaymentBusy(true);
+    setPaymentResult(null);
+    setError("");
+    try {
+      const intent = await api.post<DataObject>(
+        "/organizations/" + organizationId + "/branches/" + branchId + "/payment-intents",
+        {
+          merchant_id: paymentMerchantId,
+          member_id: paymentMemberId || null,
+          amount_minor: amount,
+          currency: paymentCurrency,
+          idempotency_key: crypto.randomUUID().replaceAll("-", ""),
+        },
+      );
+      const attempt = await api.post<DataObject>(
+        "/organizations/" + organizationId + "/payment-intents/" + String(intent.id) + "/attempts",
+        { provider: "mock", idempotency_key: crypto.randomUUID().replaceAll("-", "") },
+      );
+      setPaymentResult({ intent, attempt });
+      setPaymentAmount("");
+      const [payment_intents, merchants] = await Promise.all([
+        api.get("/organizations/" + organizationId + "/branches/" + branchId + "/payment-intents"),
+        api.get("/organizations/" + organizationId + "/branches/" + branchId + "/merchants"),
+      ]);
+      setData({ payment_intents, merchants, branch_id: branchId });
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Unable to create POS payment");
+    } finally {
+      setPaymentBusy(false);
     }
   }
 
@@ -357,9 +405,15 @@ export default function App() {
             const branches = await api.get<{ id: string; name: string; code: string }[]>(`${root}/branches`);
             branchId = branches[0]?.id ?? "";
           }
-          result = branchId
-            ? await api.get(`${root}/branches/${branchId}/payment-intents`)
-            : { detail: "No accessible branch is assigned to this account." };
+          if (branchId) {
+            const [payment_intents, merchants] = await Promise.all([
+              api.get(`${root}/branches/${branchId}/payment-intents`),
+              api.get(`${root}/branches/${branchId}/merchants`),
+            ]);
+            result = { payment_intents, merchants, branch_id: branchId };
+          } else {
+            result = { detail: "No accessible branch is assigned to this account." };
+          }
         } else if (tab === "overview") {
           if (organization?.type === "holding") {
             const partners = await api.get("/organizations/partners");
