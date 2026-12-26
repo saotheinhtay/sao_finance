@@ -15,7 +15,8 @@
 
 ## Phase 3 — Members, merchants, and POS
 - [x] Organization-scoped member profile model, migration, partner-admin enrollment and paginated member directory.
-- Remaining: self-service member onboarding, invitations/verification, merchant onboarding, branch-scoped cashier workflows, POS payment intents.
+- [x] Branch-scoped merchant profile model, migration, partner-admin onboarding and paginated tenant directory.
+- Remaining: self-service member onboarding, invitations/verification, merchant approval lifecycle, branch-scoped cashier workflows, POS payment intents.
 - Subscription plan and entitlement foundations.
 
 ## Phase 4 — Financial core
