@@ -128,7 +128,7 @@ def _issue_tokens(user: User, db: Session) -> "TokenOutput":
         expires_at=datetime.now(timezone.utc) + timedelta(days=settings.refresh_token_days),
     )
     db.add(session)
-    return TokenOutput(access_token=create_access_token(user.id), refresh_token=refresh)
+    return TokenOutput(access_token=create_access_token(user.id, user.auth_token_version), refresh_token=refresh)
 
 
 def _enforce_mfa_attempt_limit(user_id: UUID) -> None:
@@ -331,6 +331,7 @@ def confirm_password_reset(payload: PasswordResetConfirmInput, request: Request,
     set_user_context(db, user.id)
     user.password_hash = hash_password(payload.new_password)
     user.password_changed_at = now
+    user.auth_token_version += 1
     db.execute(update(RefreshSession).where(
         RefreshSession.user_id == user.id,
         RefreshSession.revoked_at.is_(None),
