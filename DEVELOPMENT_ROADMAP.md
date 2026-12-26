@@ -6,10 +6,11 @@
 - PostgreSQL, SQLAlchemy, Alembic, configuration, health checks.
 
 ## Phase 2 — Identity and tenancy
-- Initial identity/tenancy schema, password hashing, JWT access tokens, rotating refresh sessions, and authentication endpoints.
-- Membership-scoped role foundation, organization membership listing, and authentication audit events.
-- Added holding-super-admin partner provisioning, partner-admin branch management, constrained operational membership assignment, and scoped authorization helpers.
-- Remaining: bootstrap procedure for the first holding super-admin, comprehensive endpoint-level cross-tenant tests, invitations, MFA, rate limiting, and security hardening.
+- [x] Initial identity/tenancy schema, password hashing, JWT access tokens, rotating refresh sessions, and authentication endpoints.
+- [x] Membership-scoped role foundation, organization membership listing, and authentication audit events.
+- [x] Holding-super-admin partner provisioning, partner-admin branch management, constrained operational membership assignment, and scoped authorization helpers.
+- [x] One-time, fail-closed CLI bootstrap for the initial holding tenant and super-admin (execution still required in the deployment environment).
+- Remaining: execute bootstrap in the controlled environment, comprehensive endpoint-level cross-tenant tests, invitations, MFA, rate limiting, and security hardening.
 
 ## Phase 3 — Members, merchants, and POS
 - Member registration and profiles.
