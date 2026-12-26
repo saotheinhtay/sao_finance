@@ -6,6 +6,43 @@ from urllib.parse import urlencode
 from app.core.config import settings
 
 
+def send_email_verification_email(recipient: str, token: str) -> None:
+    """Send a 24-hour one-time verification link without logging its token."""
+    if not settings.smtp_host or not settings.smtp_from_email:
+        raise RuntimeError("Email verification delivery is not configured")
+    query = urlencode({"verify_email_token": token})
+    verification_url = f"{settings.frontend_base_url.rstrip('/')}/?{query}"
+    message = EmailMessage()
+    message["Subject"] = "Verify your SAO Finance email address"
+    message["From"] = settings.smtp_from_email
+    message["To"] = recipient
+    message.set_content(
+        "Welcome to SAO Finance. Verify your email address using this one-time link "
+        f"within 24 hours: {verification_url}\\n\\n"
+        "If you did not create this account, you can ignore this message."
+    )
+    message.add_alternative(
+        "<p>Welcome to SAO Finance. Verify your email address to activate your account.</p>"
+        f'<p><a href="{verification_url}">Verify email address</a></p>'
+        "<p>This one-time link expires in 24 hours. If you did not create this account, "
+        "you can ignore this message.</p>",
+        subtype="html",
+    )
+    if settings.smtp_use_ssl:
+        with smtplib.SMTP_SSL(settings.smtp_host, settings.smtp_port, timeout=10) as server:
+            if settings.smtp_username:
+                server.login(settings.smtp_username, settings.smtp_password or "")
+            server.send_message(message)
+    else:
+        with smtplib.SMTP(settings.smtp_host, settings.smtp_port, timeout=10) as server:
+            server.ehlo()
+            server.starttls()
+            server.ehlo()
+            if settings.smtp_username:
+                server.login(settings.smtp_username, settings.smtp_password or "")
+            server.send_message(message)
+
+
 def send_password_reset_email(recipient: str, token: str) -> None:
     """Send a one-time reset link. Never log or persist the raw token."""
     if not settings.smtp_host or not settings.smtp_from_email:
