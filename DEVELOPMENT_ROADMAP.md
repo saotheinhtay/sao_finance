@@ -71,6 +71,14 @@ Target branch: develop
 - [x] Verify backend PostgreSQL migrations, all backend tests, and backend Docker build in CI; run 52019310983 succeeded.
 - [x] Verify frontend TypeScript build, Playwright E2E, and frontend Docker build in CI; run 52019252162 succeeded.
 
+## Phase 20 — Security notifications and suspicious-login monitoring
+- [x] Reuse immutable authentication audit events as a user-scoped security activity feed (latest 50 events).
+- [x] Send deduplicated best-effort email alerts for new-device sign-ins, password resets, MFA changes, recovery-code rotation, and account lockout after repeated failed sign-ins.
+- [x] Ensure notification delivery or Redis deduplication failures never interrupt authentication or account recovery.
+- [x] Add Account Security activity history to the React dashboard.
+- [ ] Verify backend PostgreSQL tests/migrations and backend Docker build in CI.
+- [ ] Verify frontend TypeScript, Playwright E2E, and frontend Docker build in CI.
+
 ## Remaining production gates
 - [ ] Independent security assessment and penetration testing.
 - [ ] Frontend E2E and role-specific operational workflows.
