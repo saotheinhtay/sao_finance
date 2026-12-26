@@ -7,8 +7,9 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 from app.api.deps import get_current_user
 from app.api.organizations import require_branch_role
+from app.core.tenant import set_tenant_context
 from app.db.session import get_db
-from app.models.identity import AuditEvent, MembershipRole, User
+from app.models.identity import AuditEvent, Branch, Membership, MembershipRole, User
 from app.models.merchant import Merchant, MerchantStatus
 from app.models.member import Member, MemberStatus
 from app.models.payment_intent import PaymentIntent, PaymentIntentStatus
@@ -122,10 +123,26 @@ def list_payment_intents(organization_id: UUID, branch_id: UUID,
                          user: User = Depends(get_current_user)):
     if limit < 1 or limit > 100 or offset < 0:
         raise HTTPException(status_code=422, detail="Invalid pagination parameters")
-    require_branch_role(
-        db, user, organization_id, branch_id,
-        {MembershipRole.CASHIER, MembershipRole.BRANCH_MANAGER},
-    )
+    partner_admin = db.scalar(select(Membership.id).where(
+        Membership.user_id == user.id,
+        Membership.organization_id == organization_id,
+        Membership.branch_id.is_(None),
+        Membership.role == MembershipRole.PARTNER_ADMIN,
+        Membership.is_active.is_(True),
+    ))
+    if partner_admin:
+        set_tenant_context(db, organization_id)
+        branch = db.scalar(select(Branch).where(
+            Branch.id == branch_id, Branch.organization_id == organization_id,
+            Branch.is_active.is_(True),
+        ))
+        if not branch:
+            raise HTTPException(status_code=404, detail="Active branch not found")
+    else:
+        require_branch_role(
+            db, user, organization_id, branch_id,
+            {MembershipRole.CASHIER, MembershipRole.BRANCH_MANAGER},
+        )
     intents = db.scalars(select(PaymentIntent).where(
         PaymentIntent.organization_id == organization_id,
         PaymentIntent.branch_id == branch_id,
