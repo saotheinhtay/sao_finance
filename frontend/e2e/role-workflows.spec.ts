@@ -48,6 +48,15 @@ async function signInAsPrivilegedRole(page: Page, role: "partner_admin" | "cashi
         branch_id: "branch-1",
       }] });
     }
+    if (method === "GET" && path === "/organizations/partner-org-1/branches") {
+      return route.fulfill({ json: [{ id: "branch-1", name: "Central", code: "CENTRAL", is_active: true }] });
+    }
+    if (method === "POST" && path === "/organizations/partner-org-1/branches") {
+      return route.fulfill({ status: 201, json: { id: "branch-2", name: "North", code: "NORTH" } });
+    }
+    if (method === "PATCH" && path === "/organizations/partner-org-1/branches/branch-1/status") {
+      return route.fulfill({ json: { id: "branch-1", is_active: false, changed: true } });
+    }
     return route.fulfill({ json: [] });
   });
 
@@ -83,4 +92,21 @@ test("cashier sees POS payment workflow but not merchant onboarding", async ({ p
 
   await page.getByRole("button", { name: "Merchants" }).click();
   await expect(page.getByText("Register a merchant")).toHaveCount(0);
+});
+
+
+test("partner administrator can create and deactivate a branch", async ({ page }) => {
+  await signInAsPrivilegedRole(page, "partner_admin");
+  await page.getByRole("button", { name: "Partners" }).click();
+
+  await expect(page.getByText("Create branch")).toBeVisible();
+  await expect(page.getByText("Central")).toBeVisible();
+
+  await page.getByLabel("Branch name").fill("North");
+  await page.getByLabel("Branch code").fill("NORTH");
+  await page.getByRole("button", { name: /Create branch/i }).click();
+
+  await page.getByLabel("Branch ID").fill("branch-1");
+  await page.getByLabel("New status").last().selectOption("inactive");
+  await page.getByRole("button", { name: /Update branch status/i }).click();
 });
