@@ -190,6 +190,7 @@ class LoginOutput(BaseModel):
     token_type: str = "bearer"
     mfa_required: bool = False
     mfa_challenge_token: str | None = None
+    mfa_challenge_purpose: str | None = None
 
 
 class MFAEnrollOutput(BaseModel):
@@ -275,11 +276,11 @@ def login(payload: LoginInput, request: Request, db: Session = Depends(get_db)):
     if user.mfa_enabled:
         db.add(AuditEvent(actor_user_id=user.id, action="auth.login.mfa_challenge", resource_type="user", resource_id=str(user.id)))
         db.commit()
-        return LoginOutput(mfa_required=True, mfa_challenge_token=_create_mfa_challenge(user))
+        return LoginOutput(mfa_required=True, mfa_challenge_token=_create_mfa_challenge(user), mfa_challenge_purpose="login")
     if user_requires_mfa(db, user.id):
         db.add(AuditEvent(actor_user_id=user.id, action="auth.login.mfa_enrollment_required", resource_type="user", resource_id=str(user.id)))
         db.commit()
-        return LoginOutput(mfa_required=True, mfa_challenge_token=_create_mfa_challenge(user, "privileged_enrollment"))
+        return LoginOutput(mfa_required=True, mfa_challenge_token=_create_mfa_challenge(user, "privileged_enrollment"), mfa_challenge_purpose="privileged_enrollment")
     user.last_login_at = now
     tokens = _issue_tokens(user, db)
     db.add(AuditEvent(actor_user_id=user.id, action="auth.login", resource_type="user", resource_id=str(user.id)))
