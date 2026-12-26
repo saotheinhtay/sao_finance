@@ -32,5 +32,5 @@ Generate a dedicated Fernet key using the cryptography library and set it as MFA
 - TOTP provisioning URI contains the shared secret. Deliver it only over TLS and do not log it.
 - WebAuthn/passkeys remain a future enhancement.
 - Frontend login MFA challenge, manual authenticator enrollment, recovery-code display/rotation, and disable controls are implemented. QR-code rendering and browser E2E tests remain outstanding.
-- Backend CI run 52013757753 passed migration, all 52 backend tests, and Docker build. Frontend type-check/build passed on the MFA UI commit; final frontend container build was still running at documentation update time. No production security certification is claimed.
+- Backend CI run 52013757753 passed migration, all 52 backend tests, and Docker build. Frontend CI run 52013965009 passed TypeScript build and frontend container build. No production security certification is claimed.
 \n## Frontend usage\n\nAfter sign-in, open Account security. Enable authenticator MFA, add the displayed setup key or provisioning URI to an authenticator app, and confirm a current six-digit code. Save the ten recovery codes. The login screen will request TOTP or a recovery code after password verification.\n
