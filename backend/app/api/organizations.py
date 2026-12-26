@@ -11,7 +11,7 @@ from app.models.identity import (
     AuditEvent, Branch, Membership, MembershipRole, Organization,
     OrganizationType, User,
 )
-from app.schemas.organization import BranchCreate, BranchStatusUpdate, MembershipCreate, PartnerCreate
+from app.schemas.organization import BranchCreate, BranchStatusUpdate, MembershipCreate, PartnerCreate, PartnerStatusUpdate
 
 router = APIRouter(prefix="/organizations", tags=["organizations"])
 
@@ -83,10 +83,9 @@ def list_partners(db: Session = Depends(get_db), user: User = Depends(get_curren
     partners = db.scalars(select(Organization).where(
         Organization.parent_id.in_(holding_ids),
         Organization.organization_type == OrganizationType.PARTNER,
-        Organization.is_active.is_(True),
     ).order_by(Organization.name)).all()
     return [{"id": str(org.id), "name": org.name, "code": org.code,
-             "type": org.organization_type.value} for org in partners]
+             "type": org.organization_type.value, "is_active": org.is_active} for org in partners]
 
 
 @router.post("/partners", status_code=status.HTTP_201_CREATED)
@@ -117,6 +116,50 @@ def create_partner(payload: PartnerCreate, db: Session = Depends(get_db),
         raise HTTPException(status_code=409, detail="Partner code already exists")
     return {"id": str(partner.id), "name": partner.name, "code": partner.code,
             "type": partner.organization_type.value}
+
+
+@router.patch("/partners/{partner_id}/status")
+def update_partner_status(
+    partner_id: UUID,
+    payload: PartnerStatusUpdate,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    """Activate or suspend a partner tenant under a holding super-admin."""
+    holding_ids = db.scalars(select(Membership.organization_id).where(
+        Membership.user_id == user.id,
+        Membership.branch_id.is_(None),
+        Membership.is_active.is_(True),
+        Membership.role == MembershipRole.SUPER_ADMIN,
+    )).all()
+    if not holding_ids:
+        raise HTTPException(status_code=403, detail="Holding super-admin access required")
+
+    partner = db.scalar(select(Organization).where(
+        Organization.id == partner_id,
+        Organization.parent_id.in_(holding_ids),
+        Organization.organization_type == OrganizationType.PARTNER,
+    ).with_for_update())
+    if not partner:
+        raise HTTPException(status_code=404, detail="Partner organization not found")
+
+    changed = partner.is_active != payload.is_active
+    if changed:
+        partner.is_active = payload.is_active
+        _audit(
+            db, user, partner.id,
+            "organization.partner.activate" if payload.is_active else "organization.partner.deactivate",
+            "organization", partner.id,
+        )
+        db.commit()
+
+    return {
+        "id": str(partner.id),
+        "name": partner.name,
+        "code": partner.code,
+        "is_active": partner.is_active,
+        "changed": changed,
+    }
 
 @router.post("/{organization_id}/branches", status_code=status.HTTP_201_CREATED)
 def create_branch(organization_id: UUID, payload: BranchCreate,
