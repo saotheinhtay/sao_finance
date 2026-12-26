@@ -37,7 +37,8 @@ def _entry_response(db: Session, entry: JournalEntry) -> dict:
 
 def post_journal_entry(db: Session, organization_id: UUID, actor: User,
                        payload: JournalEntryCreate,
-                       reversal_of_entry_id: UUID | None = None) -> dict:
+                       reversal_of_entry_id: UUID | None = None,
+                       commit: bool = True) -> dict:
     line_data = [line.model_dump(mode="json") for line in payload.lines]
     request_data = {
         "currency": payload.currency, "description": payload.description.strip(),
@@ -96,7 +97,9 @@ def post_journal_entry(db: Session, organization_id: UUID, actor: User,
         db.add(AuditEvent(actor_user_id=actor.id, organization_id=organization_id,
                           action="ledger.journal.post", resource_type="journal_entry",
                           resource_id=str(entry.id)))
-        db.commit()
+        db.flush()
+        if commit:
+            db.commit()
     except IntegrityError:
         db.rollback()
         winner = db.scalar(select(JournalEntry).where(
