@@ -6,8 +6,9 @@
 - PostgreSQL, SQLAlchemy, Alembic, configuration, health checks.
 
 ## Phase 2 — Identity and tenancy
-- Authentication, RBAC, organizations, partner hierarchy, branches.
-- Tenant isolation tests and audit events.
+- Initial identity/tenancy schema, password hashing, JWT access tokens, rotating refresh sessions, and authentication endpoints.
+- Membership-scoped role foundation, organization membership listing, and authentication audit events.
+- Remaining: partner/branch administration, comprehensive tenant-isolation tests, invitations, MFA, rate limiting, and security hardening.
 
 ## Phase 3 — Members, merchants, and POS
 - Member registration and profiles.
