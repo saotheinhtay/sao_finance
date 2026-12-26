@@ -22,70 +22,62 @@ Target branch: develop
 - [x] TOTP enrollment, encrypted secret storage, verification, replay prevention, and one-time challenge login.
 - [x] Argon2-hashed, single-use recovery codes and forced user-scoped RLS.
 - [x] Refresh-session invalidation on MFA enrollment/disable and MFA-aware refresh behavior.
-- [x] Verify migration, backend tests (52 passed), and backend Docker build in CI; run 52013757753 succeeded.
-- [x] Frontend MFA challenge, authenticator enrollment, QR code and manual provisioning URI/setup key, recovery-code display, and account-security screen.
+- [x] Backend PostgreSQL tests and backend Docker build (run 52013757753 succeeded).
+- [x] Frontend MFA challenge, authenticator enrollment, QR code, recovery-code display, and account-security screen.
 - [ ] WebAuthn/passkey support.
 
-## Phase 16 — Frontend MFA delivery
+## Phase 16 — Privileged MFA and browser E2E
 - [x] Password login handles MFA challenge without storing tokens before second-factor verification.
-- [x] TOTP and recovery-code login UI.
-- [x] Authenticator enrollment with QR code and manual provisioning URI/setup key.
-- [x] Playwright browser test for MFA challenge login and QR enrollment/confirmation.
-- [x] Verify TypeScript build, Playwright browser E2E suite, and frontend Docker build in CI; run 52014539644 succeeded.
-- [x] Define mandatory MFA policy for privileged finance roles in `documentation/security/PHASE_16_1_PRIVILEGED_MFA_POLICY.md`.
-- [x] Add centralized active-membership role detection and enforce MFA at authenticated API boundaries.
-- [x] Require a purpose-bound, short-lived enrollment challenge for privileged users without MFA; do not issue access/refresh tokens before TOTP confirmation.
-- [x] Enforce the policy on refresh and on existing access tokens after privileged role assignment.
-- [x] Add PostgreSQL integration tests for privileged enrollment, challenge-token rejection, replay, and role-upgrade access blocking.
-- [x] Verify Phase 16.1 backend CI, resolve test-fixture and TOTP validation issues, and confirm migrations, PostgreSQL tests, and backend Docker build; run 52015647914 succeeded.
-- [x] Update frontend to distinguish `privileged_enrollment` from ordinary MFA login challenges; add QR enrollment, TOTP confirmation, one-time recovery-code display, and a browser E2E test. Frontend CI run 52015614670 succeeded.
+- [x] Authenticator enrollment, QR/manual provisioning, recovery-code UI and Playwright coverage.
+- [x] Mandatory MFA policy for privileged finance roles and enrollment-only challenge for privileged users.
+- [x] Enforce policy at authenticated API boundaries, refresh, and after privileged role assignment.
+- [x] Backend PostgreSQL integration tests and CI validation.
+- [x] Frontend TypeScript, Playwright E2E, and Docker build validation.
 
 ## Phase 17 — Password recovery
-- [x] Add SMTP configuration and secure reset-link email delivery.
-- [x] Add rate-limited, enumeration-resistant password-reset request endpoint.
-- [x] Store only token digests in Redis; enforce 15-minute expiry and atomic one-time consumption.
-- [x] Revoke refresh sessions and increment user access-token version after reset.
-- [x] Reject access JWTs with stale token versions on every authenticated request.
-- [x] Add password-reset UI and Playwright browser coverage.
-- [x] Add PostgreSQL integration coverage for one-time reset, password replacement, session revocation, and replay rejection.
-- [x] Verify backend PostgreSQL migrations/tests and backend Docker build (run 52016570854 succeeded).
-- [x] Verify frontend TypeScript build, Playwright recovery E2E, and frontend Docker build (run 52016695486 succeeded).
+- [x] SMTP configuration and secure reset-link email delivery.
+- [x] Rate-limited, enumeration-resistant reset requests; Redis token digests; 15-minute one-time tokens.
+- [x] Revoke refresh sessions and invalidate access JWTs after reset.
+- [x] Password-reset UI and Playwright browser coverage.
+- [x] Backend CI run 52016570854 and frontend CI run 52016695486 succeeded.
 
 ## Phase 18 — Email verification and account activation
-- [x] Add verified status and verification timestamp with backward-compatible migration defaults.
-- [x] Require verification for new self-service registrations before issuing normal login/MFA challenges or application tokens.
-- [x] Add 24-hour one-time verification links with Redis digest keys and atomic token consumption.
-- [x] Add generic, rate-limited verification resend and audit successful activation.
-- [x] Add frontend activation and resend flows with Playwright coverage.
-- [ ] Verify backend PostgreSQL migrations/tests and backend Docker build in CI.
-- [ ] Verify frontend TypeScript build, Playwright E2E, and frontend Docker build in CI.
+- [x] Verified status, 24-hour one-time links, Redis digest storage, resend throttling and audit events.
+- [x] Require verification for new self-service registrations before normal login.
+- [x] Frontend activation/resend flow and Playwright coverage.
+- [x] Backend CI run 52019310983 and frontend CI run 52019252162 succeeded.
 
 ## Phase 19 — Session and device management
-- [x] Bind newly issued access tokens to persisted refresh-session IDs.
-- [x] Capture user-agent, client IP, creation, expiry, and activity metadata for device sessions.
-- [x] Add user-scoped session inventory and single-session revocation APIs.
-- [x] Add revoke-other-sessions endpoint that preserves the current session.
-- [x] Enforce session revocation on authenticated requests so revoked session access tokens fail immediately.
-- [x] Add account-security UI for device review, per-session revocation, and sign-out-other-devices.
-- [x] Add backend and browser E2E coverage for session inventory and revocation.
-- [x] Verify backend PostgreSQL migrations, all backend tests, and backend Docker build in CI; run 52019310983 succeeded.
-- [x] Verify frontend TypeScript build, Playwright E2E, and frontend Docker build in CI; run 52019252162 succeeded.
+- [x] Session-bound access tokens and user-agent/IP metadata.
+- [x] User-scoped session inventory, individual revocation, revoke-other-sessions, and immediate access-token invalidation.
+- [x] Account-security UI and backend/browser E2E coverage.
+- [x] Backend CI run 52019310983 and frontend CI run 52019252162 succeeded.
 
-## Phase 20 — Security notifications and suspicious-login monitoring
-- [x] Reuse immutable authentication audit events as a user-scoped security activity feed (latest 50 events).
-- [x] Send deduplicated best-effort email alerts for new-device sign-ins, password resets, MFA changes, recovery-code rotation, and account lockout after repeated failed sign-ins.
-- [x] Ensure notification delivery or Redis deduplication failures never interrupt authentication or account recovery.
-- [x] Add Account Security activity history to the React dashboard.
-- [x] Verify backend Python compilation, PostgreSQL migrations/tests, and backend Docker build in CI; run 52020849112 succeeded.
-- [x] Verify frontend TypeScript/Vite build, Playwright E2E, and frontend Docker build in CI; run 52020782772 succeeded.
+## Phase 20 — Security notifications
+- [x] User-scoped authentication security activity feed.
+- [x] Deduplicated best-effort email alerts for important authentication and account-security events.
+- [x] Security activity history in dashboard.
+- [x] Backend CI run 52020849112 and frontend CI run 52020782772 succeeded.
 
 ## Phase 21 — Production monitoring and observability
-- [x] Add structured JSON request logs with correlation IDs, route templates, response status, and latency; exclude query strings, request bodies, and credentials.
-- [x] Add low-cardinality Prometheus request counters and latency histograms.
-- [x] Add an opt-in, bearer-token-protected `/metrics` endpoint; disabled by default.
-- [x] Add liveness alias and preserve database/Redis readiness checks.
-- [ ] Verify backend Python compilation, PostgreSQL migrations/tests, and backend Docker build in CI.
-- [x] Confirm frontend source unchanged; frontend CI not required for this backend-only phase.
+- [x] Structured JSON request logs with correlation IDs, route templates, response status, and latency; exclude query strings, bodies, and credentials.
+- [x] Low-cardinality Prometheus request counters and latency histograms.
+- [x] Opt-in bearer-token-protected /metrics endpoint; disabled by default.
+- [x] Liveness alias and database/Redis readiness checks.
+- [x] Backend compilation, PostgreSQL migrations/tests, Compose validation and Docker build passed (run 52021506433).
+- [x] Frontend source unchanged; frontend CI not required.
+
+## Phase 22 — Backup, restore, and disaster recovery
+- [x] Custom-format PostgreSQL backup with restrictive local permissions.
+- [x] SHA-256 sidecar and machine-readable backup manifest.
+- [x] Optional GPG AES-256 encryption using a protected passphrase file.
+- [x] Isolated temporary-database restore verification; production database is not overwritten.
+- [x] Destructive restore requires explicit confirmation and checksum validation.
+- [x] Retention defaults to dry-run, keeps newest verified backup sets, and preserves unverified files.
+- [x] Add shell syntax and retention safety tests to CI.
+- [ ] Verify Phase 22 CI before marking validation complete.
+- [ ] Configure production scheduling, monitoring, offsite replication, approved retention, and RPO/RTO.
+- [ ] Complete an operator-led restore drill from an offsite encrypted backup.
 
 ## Remaining production gates
 - [ ] Independent security assessment and penetration testing.
