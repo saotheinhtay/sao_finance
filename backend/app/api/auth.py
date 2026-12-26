@@ -665,7 +665,7 @@ def mfa_disable(payload: MFADisableInput, db: Session = Depends(get_db), current
 
 
 @router.post("/refresh", response_model=TokenOutput)
-def refresh(payload: RefreshInput, db: Session = Depends(get_db)):
+def refresh(payload: RefreshInput, request: Request, db: Session = Depends(get_db)):
     token_hash = hash_refresh_token(payload.refresh_token)
     set_refresh_token_context(db, token_hash)
     # Read the owner without locking the session, then lock in the same
@@ -700,7 +700,7 @@ def refresh(payload: RefreshInput, db: Session = Depends(get_db)):
 
 
 @router.post("/logout", status_code=204)
-def logout(payload: RefreshInput, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
+def logout(payload: RefreshInput, request: Request, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
     session = db.scalar(select(RefreshSession).where(
         RefreshSession.token_hash == hash_refresh_token(payload.refresh_token),
         RefreshSession.user_id == current_user.id,
@@ -710,6 +710,87 @@ def logout(payload: RefreshInput, db: Session = Depends(get_db), current_user: U
         db.add(AuditEvent(actor_user_id=current_user.id, action="auth.logout", resource_type="refresh_session", resource_id=str(session.id)))
         db.commit()
     return None
+
+
+@router.get("/sessions")
+def list_sessions(
+    request: Request,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    authorization = request.headers.get("authorization", "")
+    token = authorization[7:] if authorization.lower().startswith("bearer ") else ""
+    try:
+        current_session_id = decode_access_token_session_id(token) if token else None
+    except (jwt.PyJWTError, ValueError):
+        raise HTTPException(status_code=401, detail="Invalid access token")
+    now = datetime.now(timezone.utc)
+    sessions = db.scalars(
+        select(RefreshSession)
+        .where(RefreshSession.user_id == current_user.id)
+        .order_by(RefreshSession.created_at.desc())
+    ).all()
+    return [{
+        "id": str(item.id),
+        "current": item.id == current_session_id,
+        "created_at": item.created_at,
+        "last_used_at": item.last_used_at,
+        "expires_at": item.expires_at,
+        "revoked_at": item.revoked_at,
+        "active": item.revoked_at is None and item.expires_at > now,
+        "user_agent": item.user_agent or "Unknown device",
+        "ip_address": item.ip_address,
+    } for item in sessions]
+
+
+@router.delete("/sessions/{session_id}", status_code=status.HTTP_204_NO_CONTENT)
+def revoke_session(
+    session_id: UUID,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    session = db.scalar(select(RefreshSession).where(
+        RefreshSession.id == session_id,
+        RefreshSession.user_id == current_user.id,
+    ).with_for_update())
+    if not session:
+        raise HTTPException(status_code=404, detail="Session not found")
+    if session.revoked_at is None:
+        session.revoked_at = datetime.now(timezone.utc)
+        db.add(AuditEvent(
+            actor_user_id=current_user.id, action="auth.session.revoked",
+            resource_type="refresh_session", resource_id=str(session.id),
+        ))
+        db.commit()
+    return None
+
+
+@router.delete("/sessions/revoke-others", status_code=status.HTTP_200_OK)
+def revoke_other_sessions(
+    request: Request,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    authorization = request.headers.get("authorization", "")
+    token = authorization[7:] if authorization.lower().startswith("bearer ") else ""
+    try:
+        current_session_id = decode_access_token_session_id(token) if token else None
+    except (jwt.PyJWTError, ValueError):
+        raise HTTPException(status_code=401, detail="Invalid access token")
+    if current_session_id is None:
+        raise HTTPException(status_code=409, detail="Current session cannot be identified. Sign in again.")
+    now = datetime.now(timezone.utc)
+    result = db.execute(update(RefreshSession).where(
+        RefreshSession.user_id == current_user.id,
+        RefreshSession.id != current_session_id,
+        RefreshSession.revoked_at.is_(None),
+    ).values(revoked_at=now))
+    db.add(AuditEvent(
+        actor_user_id=current_user.id, action="auth.sessions.others_revoked",
+        resource_type="user", resource_id=str(current_user.id),
+    ))
+    db.commit()
+    return {"revoked_count": result.rowcount or 0}
 
 
 @router.get("/me")
