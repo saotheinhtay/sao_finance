@@ -60,6 +60,7 @@ def make_tenant_access_fixture():
 def test_partner_admin_cannot_access_another_partner_tenant():
     org_a_id, org_b_id, _, user_id = make_tenant_access_fixture()
     with SessionLocal() as db:
+        set_tenant_context(db, org_a_id)
         user = db.get(User, user_id)
         allowed = require_org_role(
             db, user, org_a_id, {MembershipRole.PARTNER_ADMIN}
@@ -76,6 +77,7 @@ def test_partner_admin_cannot_access_another_partner_tenant():
 def test_branch_cashier_cannot_access_a_different_tenant_branch():
     org_a_id, org_b_id, branch_a_id, user_id = make_tenant_access_fixture()
     with SessionLocal() as db:
+        set_tenant_context(db, org_a_id)
         user = db.get(User, user_id)
         allowed = require_branch_role(
             db, user, org_a_id, branch_a_id, {MembershipRole.CASHIER}
@@ -92,6 +94,7 @@ def test_branch_cashier_cannot_access_a_different_tenant_branch():
 def test_branch_only_cashier_cannot_use_partner_admin_member_directory():
     org_a_id, _, _, user_id = make_tenant_access_fixture()
     with SessionLocal() as db:
+        set_tenant_context(db, org_a_id)
         user = db.get(User, user_id)
         # Remove the organization-level grant; retain only branch cashier access.
         set_tenant_context(db, org_a_id)
@@ -111,6 +114,7 @@ def test_branch_only_cashier_cannot_use_partner_admin_member_directory():
 def test_financial_and_merchant_directories_deny_foreign_tenant_user():
     org_a_id, org_b_id, _, user_id = make_tenant_access_fixture()
     with SessionLocal() as db:
+        set_tenant_context(db, org_a_id)
         user = db.get(User, user_id)
         with pytest.raises(HTTPException) as members_exc:
             list_members(org_b_id, db=db, user=user)
