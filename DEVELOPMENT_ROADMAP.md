@@ -84,8 +84,8 @@ Target branch: develop
 - [x] Add low-cardinality Prometheus request counters and latency histograms.
 - [x] Add an opt-in, bearer-token-protected `/metrics` endpoint; disabled by default.
 - [x] Add liveness alias and preserve database/Redis readiness checks.
-- [ ] Verify backend PostgreSQL tests/migrations and backend Docker build in CI.
-- [ ] Verify frontend CI (no frontend changes expected).
+- [x] Verify backend Python compilation, PostgreSQL migrations/tests, and backend Docker build in CI.
+- [x] Confirm frontend source unchanged; frontend CI not required for this backend-only phase.
 
 ## Remaining production gates
 - [ ] Independent security assessment and penetration testing.
