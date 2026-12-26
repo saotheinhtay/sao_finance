@@ -135,3 +135,42 @@ test("privileged role completes mandatory MFA enrollment before entering workspa
   expect(calls).toContain("POST /auth/mfa/required/confirm");
   expect(calls).toContain("GET /auth/me");
 });
+
+
+test("password recovery requests a generic email response and completes a one-time reset", async ({ page }) => {
+  const calls: string[] = [];
+  await page.route("**/api/v1/**", async (route) => {
+    const request = route.request();
+    const path = new URL(request.url()).pathname.replace("/api/v1", "");
+    calls.push(request.method() + " " + path);
+    if (request.method() === "POST" && path === "/auth/password-reset/request") {
+      return route.fulfill({ status: 202, json: {
+        message: "If the account exists, password reset instructions will be sent.",
+      } });
+    }
+    if (request.method() === "POST" && path === "/auth/password-reset/confirm") {
+      const body = request.postDataJSON() as { token: string; new_password: string };
+      expect(body.token).toBe("test-one-time-reset-token");
+      expect(body.new_password).toBe("New-Strong-Password-2026!");
+      return route.fulfill({ json: { message: "Password reset successfully. Sign in with your new password." } });
+    }
+    return route.fulfill({ json: { detail: "Unexpected request" }, status: 404 });
+  });
+
+  await page.goto("/");
+  await page.getByRole("button", { name: "Forgot password?" }).click();
+  await page.getByLabel("Email address").fill("member@example.com");
+  await page.getByRole("button", { name: "Send reset instructions" }).click();
+  await expect(page.getByText("If the account exists, password reset instructions will be sent.")).toBeVisible();
+
+  await page.goto("/?reset_token=test-one-time-reset-token");
+  await expect(page.getByRole("heading", { name: "Choose a new password" })).toBeVisible();
+  await page.getByLabel("New password").fill("New-Strong-Password-2026!");
+  await page.getByLabel("Confirm new password").fill("New-Strong-Password-2026!");
+  await page.getByRole("button", { name: "Update password" }).click();
+  await expect(page.getByText("Password reset successfully. Sign in with your new password.")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Sign in to SAO Finance" })).toBeVisible();
+
+  expect(calls).toContain("POST /auth/password-reset/request");
+  expect(calls).toContain("POST /auth/password-reset/confirm");
+});
