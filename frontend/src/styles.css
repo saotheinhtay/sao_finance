@@ -198,3 +198,28 @@ tbody tr:hover { background: #fbfdfd; }
 .form-hint { color: #8d9ba8; font-size: 9px; margin-top: 10px; line-height: 1.5; }
 @media (max-width: 1000px) { .payment-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 520px) { .payment-fields { grid-template-columns: 1fr; } }
+
+
+.mfa-login-actions { display: flex; flex-direction: column; align-items: center; gap: 9px; padding-top: 2px; }
+.security-content { display: grid; gap: 15px; padding: 20px; }
+.security-content > .muted { line-height: 1.6; }
+.security-form { display: grid; gap: 11px; padding: 17px; border: 1px solid var(--line); border-radius: 10px; background: #fcfefd; }
+.security-form h4 { margin: 0; color: #263e54; font: 700 12px Manrope, sans-serif; }
+.security-form p { margin: -5px 0 2px; color: #8493a1; font-size: 10px; line-height: 1.5; }
+.security-form label { display: flex; flex-direction: column; gap: 6px; color: #63778a; font-size: 9px; font-weight: 700; }
+.security-form input { min-width: 0; width: 100%; border: 1px solid #e1e8ee; border-radius: 7px; padding: 10px; color: #29445a; background: #fff; outline: 0; font-size: 10px; }
+.security-form input:focus { border-color: #50bba6; box-shadow: 0 0 0 3px #50bba61b; }
+.secret-value { padding: 12px; border: 1px dashed #b7dacf; border-radius: 8px; background: #f0faf6; color: #1d695a; font: 700 15px ui-monospace, monospace; letter-spacing: 1px; overflow-wrap: anywhere; }
+.security-status-row { display: flex; gap: 11px; align-items: flex-start; padding: 13px; border: 1px solid #d8eee6; border-radius: 9px; background: #f4fbf8; }
+.security-status-row strong, .security-status-row span:not(.status-symbol) { display: block; }
+.security-status-row strong { color: #2b5e52; font-size: 11px; }
+.security-status-row span:not(.status-symbol) { margin-top: 4px; color: #78958b; font-size: 9px; line-height: 1.5; }
+.success-banner { padding: 10px 12px; border: 1px solid #cce9dd; border-radius: 8px; background: #f0faf5; color: #26735f; font-size: 10px; }
+.secondary-button, .danger-button { justify-self: start; border: 1px solid #d9e5e2; border-radius: 7px; padding: 10px 13px; background: #fff; color: #247564; font-size: 10px; font-weight: 700; }
+.danger-button { border-color: #f0d4d1; color: #a94f4a; }
+.secondary-button:disabled, .danger-button:disabled { opacity: .55; cursor: wait; }
+.recovery-codes { padding: 15px; border: 1px solid #cce9dd; border-radius: 9px; background: #f5fbf8; }
+.recovery-codes > div { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.recovery-codes strong { color: #246b5b; font-size: 11px; }
+.recovery-codes p { color: #78958b; font-size: 9px; line-height: 1.5; }
+.recovery-codes ul { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px 18px; margin: 10px 0 0; padding-left: 20px; color: #315c52; font: 10px ui-monospace, monospace; }
