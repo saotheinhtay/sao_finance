@@ -221,6 +221,7 @@ def approve_settlement_batch(organization_id: UUID, batch_id: UUID,
                             created_by_user_id=user.id,
                         )
                         db.add(point_tx)
+                        db.flush()
                         db.add(AuditEvent(actor_user_id=user.id, organization_id=organization_id,
                                           action="loyalty.points.earn", resource_type="point_transaction",
                                           resource_id=str(point_tx.id)))
