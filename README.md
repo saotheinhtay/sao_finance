@@ -1,55 +1,80 @@
 # SAO Finance
 
-A multi-tenant financial services platform connecting members, merchants, partners, branches, and authorized payment providers.
+SAO Finance is a multi-tenant financial operations platform connecting SAO Holding, partner organizations, branches, merchants, members, and authorized payment providers.
 
 ## Technology
 
-- Frontend: React + TypeScript
-- Backend: Python + FastAPI
-- Database: PostgreSQL
-- ORM and migrations: SQLAlchemy + Alembic
-- Background processing: Redis + Celery
-- Deployment: Docker
+- Frontend: React 19, TypeScript, Vite
+- Backend: Python 3.12, FastAPI
+- Database: PostgreSQL 16
+- ORM and migrations: SQLAlchemy 2, Alembic
+- Background processing foundation: Redis
+- Deployment: Docker Compose
 
 ## Architecture principles
 
-- Start as a modular monolith with explicit module boundaries.
-- Isolate MMPay, PromptPay, and future payment providers behind adapters.
-- Use a double-entry ledger; posted journal entries are immutable and corrected by reversal.
-- Keep MMK and THB accounting separate; do not perform implicit foreign exchange.
-- Make payment requests idempotent and verify provider webhooks cryptographically.
-- Enforce tenant-scoped authorization and immutable audit logs.
-- Do not custody funds or offer regulated payment, stored-value, FX, transfer, or cash-in/cash-out services without appropriate legal authorization and licensed-provider arrangements.
+- Modular monolith with explicit domain boundaries.
+- Holding → partner → branch → merchant/member hierarchy.
+- Tenant-scoped authorization; URL identifiers never prove access.
+- Double-entry ledger with integer minor units, separate MMK/THB books, balanced postings, immutable journal records, and reversals.
+- Provider adapters isolate MMPay, PromptPay, and future payment rails.
+- Signed webhooks, timestamp tolerance, idempotency, and replay protection.
+- Provider payment success is not settlement. Reconciliation and dual-control approval precede settlement accounting.
+- Loyalty points are non-cash rewards, separate from money balances.
+- Never commit secrets. Use environment variables or a secret manager.
+- Do not custody customer funds or provide regulated payment, stored-value, FX, transfer, or cash-in/cash-out services without appropriate legal authorization and licensed-provider arrangements.
 
-## Repository layout
+## Local development
 
-```text
-frontend/
-  customer-app/
-  merchant-pos/
-  partner-portal/
-  admin-dashboard/
-backend/
-  app/
-  tests/
-  alembic/
-infrastructure/
-  docker/
-  monitoring/
-  deployment/
-documentation/
-  architecture/
-  api/
-  database/
-  business-rules/
-```
+Requirements: Docker Engine and Docker Compose.
 
-## Getting started
+1. Create the local environment file:
 
-See `documentation/` for the business model, architecture, database design, API outline, and roadmap. Backend and frontend setup instructions will be added with their foundations.
+       cp .env.example .env
 
-Never commit secrets. Use environment variables and keep local `.env` files out of Git.
+2. Replace SECRET_KEY and MOCK_WEBHOOK_SECRET with local random values. Do not use production credentials in a development environment.
 
-## Project status
+3. Build and start the stack:
 
-Repository foundation. Confirm provider capabilities, fees, settlement schedules, and permitted use cases against signed provider agreements before production integration.
+       docker compose up --build -d
+
+4. Apply the database migrations:
+
+       docker compose exec api alembic upgrade head
+
+5. Create the initial SAO Holding organization and first super-admin. This is a one-time interactive operation:
+
+       docker compose exec -e SAO_ALLOW_INITIAL_BOOTSTRAP=true api python -m scripts.bootstrap_holding
+
+   Remove the bootstrap opt-in after the operation. See documentation/operations/INITIAL_ADMIN_BOOTSTRAP.md.
+
+6. Open the frontend and API documentation:
+   - Dashboard: http://localhost:5173
+   - FastAPI OpenAPI UI: http://localhost:8000/docs
+   - Health check: http://localhost:8000/health
+
+The frontend uses an in-memory access/refresh token session. Reloading the page requires signing in again. Production deployment should use Secure, HttpOnly, SameSite refresh-token cookies and a strict CORS allowlist.
+
+## Current implemented modules
+
+- Authentication, refresh-token rotation, audit events, organization and branch administration.
+- Partner-scoped member profiles and merchant onboarding/approval.
+- Branch-scoped POS payment intents and idempotency.
+- Immutable double-entry ledger, MMK/THB separation, and reversals.
+- Mock provider adapter, signed webhooks, replay protection.
+- Subscription plans, versioned hybrid commission rules, and fee quotes.
+- Provider settlement matching, dual-control approval, and settlement journal posting.
+- Non-cash loyalty points, tiers, reward vouchers, and POS discounts.
+- React operations dashboard with organization-aware navigation.
+
+## Provider integration status
+
+The provider adapter framework and local mock provider are implemented. MMPay and PromptPay live request/response adapters remain disabled until official provider integration specifications, merchant onboarding, credentials, signature requirements, and settlement documentation are available. Do not infer provider API details from the mock adapter.
+
+## Verification
+
+GitHub Actions runs:
+- Backend: Python compilation, PostgreSQL 16 migration chain, and pytest.
+- Frontend: TypeScript type-check and Vite production build.
+
+A green CI run verifies the code at its commit; it does not mean the local bootstrap has been run or that external payment providers have approved the platform.
