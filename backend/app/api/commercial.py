@@ -3,7 +3,7 @@ import calendar
 from datetime import datetime, timezone
 from uuid import UUID
 from fastapi import APIRouter, Depends, HTTPException, Query, status
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 from app.api.deps import get_current_user
@@ -11,7 +11,7 @@ from app.api.organizations import require_org_role
 from app.db.session import get_db
 from app.models.identity import AuditEvent, Branch, MembershipRole, Organization, OrganizationType, User
 from app.models.merchant import Merchant, MerchantStatus
-from app.models.commercial import CommissionRule, MerchantSubscription, SubscriptionPlan, SubscriptionStatus
+from app.models.commercial import CommissionRule, OrganizationSubscription, SubscriptionPlan, SubscriptionStatus
 from app.schemas.commercial import CommissionRuleCreate, FeeQuoteRequest, SubscriptionCreate, SubscriptionPlanCreate
 from app.services.commercial import calculate_fee_quote
 
@@ -144,38 +144,43 @@ def list_commission_rules(organization_id: UUID, service_code: str | None = None
     } for r in rules]
 
 
-@router.post("/{organization_id}/merchants/{merchant_id}/subscriptions",
+@router.post("/{organization_id}/commercial/subscription",
              status_code=status.HTTP_201_CREATED)
-def subscribe_merchant(organization_id: UUID, merchant_id: UUID,
-                       payload: SubscriptionCreate,
-                       db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+def subscribe_partner(organization_id: UUID, payload: SubscriptionCreate,
+                      db: Session = Depends(get_db), user: User = Depends(get_current_user)):
     require_org_role(db, user, organization_id, {MembershipRole.PARTNER_ADMIN})
-    merchant = db.scalar(select(Merchant).where(
-        Merchant.id == merchant_id,
-        Merchant.organization_id == organization_id,
-        Merchant.status == MerchantStatus.ACTIVE,
-    ))
-    if not merchant:
-        raise HTTPException(status_code=404, detail="Active merchant not found")
+    organization = db.get(Organization, organization_id)
+    if not organization or organization.organization_type != OrganizationType.PARTNER or not organization.is_active:
+        raise HTTPException(status_code=404, detail="Partner organization not found")
     plan = db.scalar(select(SubscriptionPlan).where(
         SubscriptionPlan.id == payload.plan_id,
         SubscriptionPlan.is_active.is_(True),
     ))
     if not plan:
         raise HTTPException(status_code=404, detail="Subscription plan not found")
-    existing = db.scalar(select(MerchantSubscription.id).where(
-        MerchantSubscription.merchant_id == merchant_id,
-        MerchantSubscription.status.in_([
+    branch_count = db.scalar(select(func.count()).select_from(Branch).where(
+        Branch.organization_id == organization_id, Branch.is_active.is_(True)
+    )) or 0
+    merchant_count = db.scalar(select(func.count()).select_from(Merchant).where(
+        Merchant.organization_id == organization_id,
+        Merchant.status == MerchantStatus.ACTIVE,
+    )) or 0
+    if plan.max_branches is not None and branch_count > plan.max_branches:
+        raise HTTPException(status_code=409, detail="Current branch count exceeds this plan limit")
+    if plan.max_merchants is not None and merchant_count > plan.max_merchants:
+        raise HTTPException(status_code=409, detail="Current merchant count exceeds this plan limit")
+    existing = db.scalar(select(OrganizationSubscription.id).where(
+        OrganizationSubscription.organization_id == organization_id,
+        OrganizationSubscription.status.in_([
             SubscriptionStatus.PENDING, SubscriptionStatus.TRIALING,
             SubscriptionStatus.ACTIVE, SubscriptionStatus.PAST_DUE,
         ]),
     ))
     if existing:
-        raise HTTPException(status_code=409, detail="Merchant already has an open subscription")
+        raise HTTPException(status_code=409, detail="Partner already has an open subscription")
     now = datetime.now(timezone.utc)
-    subscription = MerchantSubscription(
-        organization_id=organization_id, merchant_id=merchant_id,
-        plan_id=plan.id,
+    subscription = OrganizationSubscription(
+        organization_id=organization_id, plan_id=plan.id,
         status=SubscriptionStatus.ACTIVE if plan.monthly_fee_minor == 0 else SubscriptionStatus.PENDING,
         current_period_start=now, current_period_end=_add_one_month(now),
         cancel_at_period_end=False,
@@ -184,15 +189,35 @@ def subscribe_merchant(organization_id: UUID, merchant_id: UUID,
     try:
         db.flush()
         db.add(AuditEvent(actor_user_id=user.id, organization_id=organization_id,
-                          action="commercial.merchant_subscription.create",
-                          resource_type="merchant_subscription",
+                          action="commercial.organization_subscription.create",
+                          resource_type="organization_subscription",
                           resource_id=str(subscription.id)))
         db.commit()
     except IntegrityError:
         db.rollback()
-        raise HTTPException(status_code=409, detail="Merchant already has an open subscription")
-    return {"id": str(subscription.id), "merchant_id": str(merchant_id),
+        raise HTTPException(status_code=409, detail="Partner already has an open subscription")
+    return {"id": str(subscription.id), "organization_id": str(organization_id),
             "plan_id": str(plan.id), "status": subscription.status.value,
+            "current_period_start": subscription.current_period_start.isoformat(),
+            "current_period_end": subscription.current_period_end.isoformat()}
+
+
+@router.get("/{organization_id}/commercial/subscription")
+def get_partner_subscription(organization_id: UUID,
+                             db: Session = Depends(get_db),
+                             user: User = Depends(get_current_user)):
+    _require_finance(db, user, organization_id)
+    subscription = db.scalar(select(OrganizationSubscription).where(
+        OrganizationSubscription.organization_id == organization_id,
+        OrganizationSubscription.status.in_([
+            SubscriptionStatus.PENDING, SubscriptionStatus.TRIALING,
+            SubscriptionStatus.ACTIVE, SubscriptionStatus.PAST_DUE,
+        ]),
+    ))
+    if not subscription:
+        raise HTTPException(status_code=404, detail="No open subscription found")
+    return {"id": str(subscription.id), "organization_id": str(organization_id),
+            "plan_id": str(subscription.plan_id), "status": subscription.status.value,
             "current_period_start": subscription.current_period_start.isoformat(),
             "current_period_end": subscription.current_period_end.isoformat()}
 
