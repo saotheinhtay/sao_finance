@@ -108,6 +108,19 @@ def create_reward(organization_id: UUID, payload: RewardDefinitionCreate,
             "max_discount_minor": reward.max_discount_minor}
 
 
+@router.get("/{organization_id}/loyalty/programs")
+def list_loyalty_programs(organization_id: UUID, db: Session = Depends(get_db),
+                          user: User = Depends(get_current_user)):
+    require_org_role(db, user, organization_id, {MembershipRole.PARTNER_ADMIN})
+    programs = db.scalars(select(LoyaltyProgram).where(
+        LoyaltyProgram.organization_id == organization_id
+    ).order_by(LoyaltyProgram.currency)).all()
+    return [{"id": str(program.id), "name": program.name,
+             "currency": program.currency,
+             "earn_points_per_major_unit": program.earn_points_per_major_unit,
+             "is_active": program.is_active} for program in programs]
+
+
 @router.get("/{organization_id}/loyalty/me")
 def my_loyalty(organization_id: UUID, db: Session = Depends(get_db),
                user: User = Depends(get_current_user)):
