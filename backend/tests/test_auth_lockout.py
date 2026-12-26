@@ -31,6 +31,11 @@ def test_login_lockout_and_recovery():
         })
         assert response.status_code == 401
 
+    blocked = client.post("/api/v1/auth/login", json={
+        "email": email, "password": password,
+    })
+    assert blocked.status_code == 401
+
     with SessionLocal() as db:
         user = db.get(User, user_id)
         assert user.locked_until is not None
@@ -49,3 +54,4 @@ def test_login_lockout_and_recovery():
         assert user.locked_until is None
         assert user.failed_login_attempts == 0
         assert user.last_login_at is not None
+    redis_client.delete(ip_key)
