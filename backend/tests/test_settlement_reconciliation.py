@@ -27,7 +27,7 @@ def setup_settlement_case():
         importer = User(email=f"import-{suffix}@example.test", full_name="Importer",
                         password_hash="not-used", mfa_enabled=True)
         approver = User(email=f"approve-{suffix}@example.test", full_name="Approver",
-                        password_hash="not-used")
+                        password_hash="not-used", mfa_enabled=True)
         db.add_all([org, importer, approver])
         db.flush()
         set_tenant_context(db, org.id)
