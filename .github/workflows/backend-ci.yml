@@ -4,18 +4,86 @@ on:
   push:
     paths:
       - "backend/**"
+      - "Dockerfile.backend"
+      - "docker-compose.yml"
+      - "docker/postgres/init/**"
+      - ".env.example"
       - ".github/workflows/backend-ci.yml"
   pull_request:
     paths:
       - "backend/**"
+      - "Dockerfile.backend"
+      - "docker-compose.yml"
+      - "docker/postgres/init/**"
+      - ".env.example"
       - ".github/workflows/backend-ci.yml"
 
 jobs:
-  compile:
+  test:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: sao_finance_test
+          POSTGRES_USER: sao
+          POSTGRES_PASSWORD: sao_test_password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U sao -d sao_finance_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+      redis:
+        image: redis:7
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      REDIS_URL: redis://localhost:6379/0
+      DATABASE_URL: postgresql+psycopg://sao_app:sao_app_test_password@localhost:5432/sao_finance_test
+      MIGRATION_DATABASE_URL: postgresql+psycopg://sao:sao_test_password@localhost:5432/sao_finance_test
+      SECRET_KEY: ci-only-not-a-production-secret
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: python -m compileall backend
+      - name: Install backend dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r backend/requirements.txt
+      - name: Compile backend
+        run: python -m compileall -q backend
+      - name: Validate Compose configuration
+        run: |
+          cp .env.example .env
+          docker compose config -q
+      - name: Create non-superuser application role
+        env:
+          PGPASSWORD: sao_test_password
+        run: |
+          psql -h localhost -U sao -d sao_finance_test <<'SQL'
+          CREATE ROLE sao_app LOGIN PASSWORD 'sao_app_test_password' NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOREPLICATION NOBYPASSRLS;
+          GRANT CONNECT ON DATABASE sao_finance_test TO sao_app;
+          GRANT USAGE ON SCHEMA public TO sao_app;
+          GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO sao_app;
+          GRANT USAGE, SELECT, UPDATE ON ALL SEQUENCES IN SCHEMA public TO sao_app;
+          GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA public TO sao_app;
+          ALTER DEFAULT PRIVILEGES FOR ROLE sao IN SCHEMA public GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO sao_app;
+          ALTER DEFAULT PRIVILEGES FOR ROLE sao IN SCHEMA public GRANT USAGE, SELECT, UPDATE ON SEQUENCES TO sao_app;
+          ALTER DEFAULT PRIVILEGES FOR ROLE sao IN SCHEMA public GRANT EXECUTE ON FUNCTIONS TO sao_app;
+          SQL
+      - name: Apply migrations
+        working-directory: backend
+        run: alembic upgrade head
+      - name: Run tests
+        working-directory: backend
+        run: pytest -q
+      - name: Build backend container
+        run: docker build -f Dockerfile.backend -t sao-finance-api:ci .

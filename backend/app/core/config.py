@@ -5,10 +5,20 @@ class Settings(BaseSettings):
     app_name: str = "SAO Finance API"
     app_env: str = "development"
     api_v1_prefix: str = "/api/v1"
-    secret_key: str = "change-this-development-secret"
-    database_url: str = "postgresql+psycopg://sao:sao_local_password@localhost:5432/sao_finance"
+    secret_key: str = "local-development-only-secret-change-before-deploy"
+    access_token_minutes: int = 15
+    refresh_token_days: int = 30
+    database_url: str = "postgresql+psycopg://sao_app:sao_app_local_password@localhost:5432/sao_finance"
+    migration_database_url: str | None = None
     redis_url: str = "redis://localhost:6379/0"
     cors_origins: str = "http://localhost:5173"
+    mock_webhook_secret: str | None = None
+    mmpay_webhook_secret: str | None = None
+    promptpay_webhook_secret: str | None = None
+    webhook_tolerance_seconds: int = 300
+    login_rate_limit_per_minute: int = 10
+    login_lockout_attempts: int = 5
+    login_lockout_minutes: int = 15
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
 
     @property

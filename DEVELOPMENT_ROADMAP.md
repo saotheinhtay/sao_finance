@@ -1,41 +1,83 @@
 # SAO Finance — Development Roadmap
 
-## Phase 1 — Foundation
-- Repository conventions, architecture decisions, CI, Docker development environment.
-- FastAPI and React application skeletons.
-- PostgreSQL, SQLAlchemy, Alembic, configuration, health checks.
+Target branch: `develop`
 
-## Phase 2 — Identity and tenancy
-- Authentication, RBAC, organizations, partner hierarchy, branches.
-- Tenant isolation tests and audit events.
+## Phase 1 — Foundation
+- [x] FastAPI, React/TypeScript, PostgreSQL, SQLAlchemy, Alembic, Redis, Docker, and CI foundations.
+- [x] Environment-based configuration and health/readiness endpoints.
+- [x] Docker Compose local stack and non-root application containers.
+
+## Phase 2 — Identity, tenancy, and access
+- [x] Users, organizations, branches, memberships, role checks, audit events, JWT access tokens, and rotating hashed refresh sessions.
+- [x] Holding super-admin partner provisioning and partner-admin branch/member administration.
+- [x] Controlled one-time first-HQ/first-super-admin bootstrap command.
+- [x] PostgreSQL forced RLS on operational, ledger, commercial, settlement, and loyalty tables.
+- [x] Separate non-superuser runtime DB role and privileged migration role.
+- [x] Redis per-IP login rate limiting and per-account timed lockout.
+- [x] One-time organization invitations for branch managers, cashiers, and members; invitation acceptance provisions memberships and member profiles.
+- Remaining: email delivery integration, email verification/password reset, MFA enrollment/recovery, identity/audit RLS review, and independent security assessment.
 
 ## Phase 3 — Members, merchants, and POS
-- Member registration and profiles.
-- Merchant onboarding, branches, cashier workflows, POS payment intents.
-- Subscription plan and entitlement foundations.
+- [x] Partner member enrollment and paginated member directory.
+- [x] Branch-scoped merchant onboarding, status controls, and paginated directory.
+- [x] Branch-scoped cashier/manager payment intents with idempotency, expiry, and strict MMK/THB separation.
+- [x] Optional member link on POS intents and one-use reward voucher application before payment submission.
+- [x] Branch-scoped payment intent directory.
+- Remaining: POS cancellation/expiry worker, full cashier create/approve UI workflows, customer/member self-service, and operational exception handling.
 
 ## Phase 4 — Financial core
-- Ledger account model and double-entry posting service.
-- Idempotency, reversal workflow, currency separation.
-- Financial invariants and property-based tests.
+- [x] Tenant-scoped MMK and THB charts of accounts.
+- [x] Double-entry journal posting, integer minor units, currency consistency, idempotency, reversals, database balance constraints, and immutable posted entries.
+- [x] Settlement approval posts a balanced cash/merchant-payable journal in the same transaction.
+- Remaining: account balance projections, fee/commission allocation journals, period close, financial reporting, and property-based accounting tests.
 
-## Phase 5 — Provider integrations
-- Provider adapter interfaces and sandbox contract tests.
-- MMPay and PromptPay integration only after provider onboarding and technical documentation are confirmed.
-- Signed webhooks, status inquiry, refunds and payouts only where supported.
+## Phase 5 — Provider integration framework
+- [x] Provider adapter contract, local mock adapter, provider registry, and payment-attempt persistence.
+- [x] Signed webhook verification, timestamp tolerance, replay protection, idempotent event receipts, and distinct payment-success/settlement states.
+- [x] Provider capability endpoint and UI visibility for verified versus unverified capabilities.
+- External gate: live MMPay and PromptPay adapters are not implemented. Official API specifications, merchant onboarding, production credentials, settlement/fee rules, and legal authorization are required before enabling live processing.
+- Remaining: provider status inquiry, refunds, payouts, transfers, cash-in, and cash-out only after each provider confirms support and authorization.
 
 ## Phase 6 — Commercial engine
-- Partner agreements and versioned commission rules.
-- Merchant subscription billing and entitlements.
-- Transparent fee calculation and margin reporting.
+- [x] Global subscription plans with MMK/THB pricing and partner-level subscription records.
+- [x] Versioned hybrid fixed-plus-basis-point commission rules.
+- [x] Fee quote calculator with customer fee zero by default, partner share, provider cost, and estimated platform margin.
+- Remaining: subscription billing/renewal collection, entitlement enforcement at provisioning, partner approval workflows, and reconciliation-backed actual margin reporting.
 
 ## Phase 7 — Settlement and reconciliation
-- Settlement batches, provider statement ingestion, matching, exception queues.
-- Merchant/partner payable reports and approval workflows.
+- [x] Provider statement batch import using structured JSON.
+- [x] Match by tenant, provider, provider reference, amount, and currency.
+- [x] Exception state for unmatched/mismatched lines.
+- [x] Dual-control approval; importer cannot approve their own batch.
+- [x] Approved batch settles attempts and posts a balanced journal entry.
+- Remaining: CSV/provider-specific statement ingestion, exception correction workflow, fee allocation, reserves/chargebacks, payouts, and merchant payable reporting.
 
-## Phase 8 — Rewards, analytics, and launch readiness
-- Non-cash loyalty points and tier rules.
-- Operational dashboards, security review, load tests, disaster recovery, and pilot rollout.
+## Phase 8 — Loyalty and rewards
+- [x] Currency-aware partner loyalty programs.
+- [x] Immutable non-cash points ledger; points earn only after approved settlement.
+- [x] Lifetime-earned tier definitions and member profile.
+- [x] One-use reward vouchers redeemed with points and applied as capped POS discounts.
+- Remaining: point expiry/adjustments, automatic tier discounts, campaign/lucky-draw engine, and reward analytics.
+
+## Phase 9 — Frontend
+- [x] React/TypeScript dashboard with login, organization selector, overview, partner directory and onboarding form, members, invitation management, merchant directory, onboarding and activation/suspension controls, mock POS payment creation and QR attempt flow, providers, settlements, accounting, commercial, and loyalty views.
+- [x] In-memory access/refresh token handling with refresh rotation.
+- Remaining: operational create/edit/approve forms, richer charts/reports, role-specific navigation, and cookie-based refresh tokens for production.
+
+## Phase 10 — Security and operations
+- [x] PostgreSQL + Redis readiness endpoint.
+- [x] Forced tenant RLS with tenant context cleanup and signed-webhook-only provider lookup exception.
+- [x] Redis login rate limiting and timed account lockout.
+- [x] Non-root containers, Docker health checks, restart policies, and explicit CORS allowlist.
+- [x] PostgreSQL backup and guarded restore scripts/runbook.
+- Remaining: MFA, password recovery, email verification, monitoring/alerting, encrypted offsite backups, retention/RPO/RTO, restore drills, load tests, and penetration testing.
+
+## Phase 11 — Build and release verification
+- [x] Backend CI: compile, PostgreSQL migrations, tests under non-superuser RLS role, Compose validation, and backend Docker build.
+- [x] Frontend CI: TypeScript/Vite build and frontend Docker build.
+- [ ] Execute migrations and bootstrap in the target deployment environment.
+- [ ] Complete provider certification, legal/compliance sign-off, and pilot acceptance testing.
 
 ## Definition of done
-Each phase requires reviewed migrations, automated tests, authorization tests, documentation, observability, and an explicit security/regulatory review where financial activity is involved.
+
+The software foundation and development dashboard are implemented, but SAO Finance is not yet approved for production money movement. Live provider integrations, regulatory authorization, account/security recovery workflows, operational deployment, and production acceptance remain external release gates. Never enable customer funds custody, stored value, transfers, FX, cash-in, or cash-out without the required legal authorization and licensed-provider arrangements.

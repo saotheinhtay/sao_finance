@@ -1,0 +1,653 @@
+import { useEffect, useMemo, useState } from "react";
+import type { FormEvent } from "react";
+import { ApiClient } from "./api";
+import type { TokenPair } from "./api";
+import "./styles.css";
+
+type Tab =
+  | "overview"
+  | "partners"
+  | "members"
+  | "invitations"
+  | "merchants"
+  | "payments"
+  | "providers"
+  | "settlements"
+  | "ledger"
+  | "commercial"
+  | "loyalty";
+
+type Organization = {
+  organization_id: string;
+  name: string;
+  code: string;
+  type: "holding" | "partner";
+  role: string;
+  branch_id: string | null;
+};
+
+type User = {
+  id: string;
+  email: string;
+  full_name: string;
+  is_platform_user: boolean;
+};
+
+type DataObject = Record<string, unknown>;
+
+const navigation: { id: Tab; label: string; icon: string; group: string }[] = [
+  { id: "overview", label: "Overview", icon: "⌂", group: "Workspace" },
+  { id: "partners", label: "Partners", icon: "◇", group: "Workspace" },
+  { id: "members", label: "Members", icon: "◎", group: "Network" },
+  { id: "invitations", label: "Invitations", icon: "✉", group: "Network" },
+  { id: "merchants", label: "Merchants", icon: "▦", group: "Network" },
+  { id: "payments", label: "POS payments", icon: "↗", group: "Operations" },
+  { id: "providers", label: "Providers", icon: "⇆", group: "Operations" },
+  { id: "settlements", label: "Settlements", icon: "⇄", group: "Operations" },
+  { id: "ledger", label: "Accounting", icon: "▤", group: "Finance" },
+  { id: "commercial", label: "Commercial", icon: "◈", group: "Finance" },
+  { id: "loyalty", label: "Loyalty", icon: "✧", group: "Engagement" },
+];
+
+const apiBase = import.meta.env.VITE_API_BASE_URL || "http://localhost:8000/api/v1";
+
+function titleCase(value: string) {
+  return value.replaceAll("_", " ").replace(/\b\w/g, (letter) => letter.toUpperCase());
+}
+
+function displayValue(value: unknown): string {
+  if (value === null || value === undefined || value === "") return "—";
+  if (typeof value === "boolean") return value ? "Active" : "Inactive";
+  if (typeof value === "object") return JSON.stringify(value);
+  return String(value);
+}
+
+function DataTable({ rows }: { rows: DataObject[] }) {
+  if (rows.length === 0) {
+    return <div className="empty-state"><span className="empty-icon">▤</span><strong>No records yet</strong><span>Records will appear here when this module has data.</span></div>;
+  }
+  const columns = Object.keys(rows[0]).filter((key) => !key.endsWith("_id") || key === "id").slice(0, 7);
+  return (
+    <div className="table-wrap">
+      <table>
+        <thead><tr>{columns.map((column) => <th key={column}>{titleCase(column)}</th>)}</tr></thead>
+        <tbody>
+          {rows.map((row, index) => (
+            <tr key={String(row.id ?? index)}>
+              {columns.map((column) => {
+                const value = row[column];
+                const isStatus = column === "status";
+                return <td key={column}>{isStatus ? <span className={`status status-${String(value).toLowerCase()}`}>{displayValue(value)}</span> : displayValue(value)}</td>;
+              })}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+function DataView({ data }: { data: unknown }) {
+  if (Array.isArray(data)) return <DataTable rows={data as DataObject[]} />;
+  if (data && typeof data === "object") {
+    const entries = Object.entries(data as DataObject);
+    return (
+      <div className="data-sections">
+        {entries.map(([key, value]) => (
+          <section className="panel" key={key}>
+            <div className="panel-heading"><div><span className="eyebrow">SAO FINANCE</span><h3>{titleCase(key)}</h3></div></div>
+            {Array.isArray(value) ? <DataTable rows={value as DataObject[]} /> :
+              value && typeof value === "object" ? <pre className="json-view">{JSON.stringify(value, null, 2)}</pre> :
+              <div className="detail-value">{displayValue(value)}</div>}
+          </section>
+        ))}
+      </div>
+    );
+  }
+  return <div className="empty-state"><strong>No data available</strong></div>;
+}
+
+function Login({ onLogin, error, busy }: { onLogin: (email: string, password: string) => void; error: string; busy: boolean }) {
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    onLogin(email, password);
+  };
+  return (
+    <main className="login-screen">
+      <div className="login-art">
+        <div className="brand-mark large">S</div>
+        <div className="login-art-copy">
+          <span className="eyebrow light">SAO HOLDING · FINANCIAL NETWORK</span>
+          <h1>One network.<br />Clear financial control.</h1>
+          <p>Connect partners, branches, merchants and members through a secure financial operations platform.</p>
+          <div className="login-art-footer"><span className="live-dot" /> Multi-tenant platform foundation</div>
+        </div>
+      </div>
+      <div className="login-form-side">
+        <form className="login-card" onSubmit={submit}>
+          <div className="brand-mark">S</div>
+          <span className="eyebrow">WELCOME BACK</span>
+          <h2>Sign in to SAO Finance</h2>
+          <p className="muted">Use your organization account to continue.</p>
+          <label>Email address<input type="email" autoComplete="username" value={email} onChange={(event) => setEmail(event.target.value)} placeholder="name@company.com" required /></label>
+          <label>Password<input type="password" autoComplete="current-password" value={password} onChange={(event) => setPassword(event.target.value)} placeholder="Enter your password" required /></label>
+          {error && <div className="error-banner">{error}</div>}
+          <button className="primary-button full" type="submit" disabled={busy}>{busy ? "Signing in…" : "Sign in"} <span>→</span></button>
+          <div className="login-security"><span>⌑</span> Secured with token rotation and tenant-scoped access.</div>
+        </form>
+        <div className="login-version">SAO Finance · Private platform access</div>
+      </div>
+    </main>
+  );
+}
+
+export default function App() {
+  const api = useMemo(() => new ApiClient(apiBase), []);
+  const [user, setUser] = useState<User | null>(null);
+  const [organizations, setOrganizations] = useState<Organization[]>([]);
+  const [organizationId, setOrganizationId] = useState("");
+  const [tab, setTab] = useState<Tab>("overview");
+  const [data, setData] = useState<unknown>(null);
+  const [loading, setLoading] = useState(false);
+  const [authBusy, setAuthBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [authError, setAuthError] = useState("");
+  const [inviteEmail, setInviteEmail] = useState("");
+  const [inviteRole, setInviteRole] = useState<"cashier" | "branch_manager" | "member">("cashier");
+  const [inviteBranchId, setInviteBranchId] = useState("");
+  const [inviteToken, setInviteToken] = useState("");
+  const [inviteBusy, setInviteBusy] = useState(false);
+  const [partnerName, setPartnerName] = useState("");
+  const [partnerCode, setPartnerCode] = useState("");
+  const [partnerAdminUserId, setPartnerAdminUserId] = useState("");
+  const [partnerBusy, setPartnerBusy] = useState(false);
+  const [merchantBranchId, setMerchantBranchId] = useState("");
+  const [merchantCode, setMerchantCode] = useState("");
+  const [merchantName, setMerchantName] = useState("");
+  const [merchantCategory, setMerchantCategory] = useState("");
+  const [merchantPhone, setMerchantPhone] = useState("");
+  const [merchantEmail, setMerchantEmail] = useState("");
+  const [merchantBusy, setMerchantBusy] = useState(false);
+  const [merchantIdToUpdate, setMerchantIdToUpdate] = useState("");
+  const [merchantStatus, setMerchantStatus] = useState<"active" | "suspended">("active");
+  const [merchantStatusBusy, setMerchantStatusBusy] = useState(false);
+  const [paymentMerchantId, setPaymentMerchantId] = useState("");
+  const [paymentAmount, setPaymentAmount] = useState("");
+  const [paymentCurrency, setPaymentCurrency] = useState<"MMK" | "THB">("MMK");
+  const [paymentMemberId, setPaymentMemberId] = useState("");
+  const [paymentBusy, setPaymentBusy] = useState(false);
+  const [paymentResult, setPaymentResult] = useState<DataObject | null>(null);
+
+  const organization = organizations.find((item) => item.organization_id === organizationId);
+
+  useEffect(() => {
+    if (tab !== "invitations") setInviteToken("");
+  }, [tab, organizationId]);
+
+  async function login(email: string, password: string) {
+    setAuthBusy(true);
+    setAuthError("");
+    try {
+      const tokens = await api.post<TokenPair>("/auth/login", { email, password });
+      api.setTokens(tokens);
+      const [profile, orgs] = await Promise.all([
+        api.get<User>("/auth/me"),
+        api.get<Organization[]>("/organizations/mine"),
+      ]);
+      setUser(profile);
+      setOrganizations(orgs);
+      setOrganizationId(orgs[0]?.organization_id ?? "");
+      setTab("overview");
+    } catch (err) {
+      api.clearTokens();
+      setAuthError(err instanceof Error ? err.message : "Unable to sign in");
+    } finally {
+      setAuthBusy(false);
+    }
+  }
+
+  async function createPayment(event: FormEvent) {
+    event.preventDefault();
+    if (!organizationId || !paymentMerchantId || !paymentAmount) return;
+    const branchId = String((data as DataObject | null)?.branch_id ?? "");
+    if (!branchId) return;
+    const amount = Number(paymentAmount);
+    if (!Number.isSafeInteger(amount) || amount <= 0) {
+      setError("Enter a valid amount in currency minor units.");
+      return;
+    }
+    setPaymentBusy(true);
+    setPaymentResult(null);
+    setError("");
+    try {
+      const intent = await api.post<DataObject>(
+        "/organizations/" + organizationId + "/branches/" + branchId + "/payment-intents",
+        {
+          merchant_id: paymentMerchantId,
+          member_id: paymentMemberId || null,
+          amount_minor: amount,
+          currency: paymentCurrency,
+          idempotency_key: crypto.randomUUID().replaceAll("-", ""),
+        },
+      );
+      const attempt = await api.post<DataObject>(
+        "/organizations/" + organizationId + "/payment-intents/" + String(intent.id) + "/attempts",
+        { provider: "mock", idempotency_key: crypto.randomUUID().replaceAll("-", "") },
+      );
+      setPaymentResult({ intent, attempt });
+      setPaymentAmount("");
+      const [payment_intents, merchants] = await Promise.all([
+        api.get("/organizations/" + organizationId + "/branches/" + branchId + "/payment-intents"),
+        api.get("/organizations/" + organizationId + "/branches/" + branchId + "/merchants"),
+      ]);
+      setData({ payment_intents, merchants, branch_id: branchId });
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Unable to create POS payment");
+    } finally {
+      setPaymentBusy(false);
+    }
+  }
+
+  async function updateMerchantStatus(event: FormEvent) {
+    event.preventDefault();
+    if (!organizationId || !merchantIdToUpdate) return;
+    setMerchantStatusBusy(true);
+    setError("");
+    try {
+      await api.request("/organizations/" + organizationId + "/merchants/" + merchantIdToUpdate + "/status", {
+        method: "PATCH", body: JSON.stringify({ status: merchantStatus }),
+      });
+      const [merchants, branches] = await Promise.all([
+        api.get("/organizations/" + organizationId + "/merchants"),
+        api.get("/organizations/" + organizationId + "/branches"),
+      ]);
+      setData({ merchants, branches });
+      setMerchantIdToUpdate("");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Unable to update merchant status");
+    } finally {
+      setMerchantStatusBusy(false);
+    }
+  }
+
+  async function createMerchant(event: FormEvent) {
+    event.preventDefault();
+    if (!organizationId) return;
+    setMerchantBusy(true);
+    setError("");
+    try {
+      const payload: DataObject = {
+        branch_id: merchantBranchId,
+        merchant_code: merchantCode,
+        display_name: merchantName,
+        category: merchantCategory || null,
+        contact_phone: merchantPhone || null,
+        contact_email: merchantEmail || null,
+      };
+      const [merchants, branches] = await Promise.all([
+        api.post("/organizations/" + organizationId + "/merchants", payload),
+        api.get("/organizations/" + organizationId + "/branches"),
+      ]);
+      setData({ merchants, branches });
+      setMerchantCode("");
+      setMerchantName("");
+      setMerchantCategory("");
+      setMerchantPhone("");
+      setMerchantEmail("");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Unable to create merchant");
+    } finally {
+      setMerchantBusy(false);
+    }
+  }
+
+  async function createPartner(event: FormEvent) {
+    event.preventDefault();
+    if (!organizationId) return;
+    setPartnerBusy(true);
+    setError("");
+    try {
+      await api.post("/organizations/partners", {
+        parent_id: organizationId,
+        name: partnerName,
+        code: partnerCode,
+        initial_admin_user_id: partnerAdminUserId,
+      });
+      setPartnerName("");
+      setPartnerCode("");
+      setPartnerAdminUserId("");
+      setData(await api.get("/organizations/partners"));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Unable to create partner");
+    } finally {
+      setPartnerBusy(false);
+    }
+  }
+
+  async function createInvitation(event: FormEvent) {
+    event.preventDefault();
+    if (!organizationId) return;
+    setInviteBusy(true);
+    setInviteToken("");
+    setError("");
+    try {
+      const payload: DataObject = { email: inviteEmail, role: inviteRole };
+      if (inviteRole !== "member") payload.branch_id = inviteBranchId;
+      const created = await api.post<{ invitation_token: string }>(
+        "/organizations/" + organizationId + "/invitations", payload,
+      );
+      setInviteToken(created.invitation_token);
+      setInviteEmail("");
+      const [invitations, branches] = await Promise.all([
+        api.get("/organizations/" + organizationId + "/invitations"),
+        api.get("/organizations/" + organizationId + "/branches"),
+      ]);
+      setData({ invitations, branches });
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Unable to create invitation");
+    } finally {
+      setInviteBusy(false);
+    }
+  }
+
+  async function logout() {
+    try {
+      const refreshToken = api.getRefreshToken();
+      if (refreshToken) await api.post("/auth/logout", { refresh_token: refreshToken });
+    } catch {
+      // Clear the local session even if the server is unavailable.
+    }
+    api.clearTokens();
+    setUser(null);
+    setOrganizations([]);
+    setOrganizationId("");
+    setData(null);
+  }
+
+  useEffect(() => {
+    if (!user || !organizationId) {
+      setData(null);
+      return;
+    }
+    let cancelled = false;
+    async function load() {
+      setLoading(true);
+      setError("");
+      try {
+        const root = `/organizations/${organizationId}`;
+        let result: unknown;
+        if (tab === "partners") {
+          result = await api.get("/organizations/partners");
+        } else if (tab === "members") {
+          result = await api.get(`${root}/members`);
+        } else if (tab === "invitations") {
+          const [invitations, branches] = await Promise.all([
+            api.get(`${root}/invitations`),
+            api.get(`${root}/branches`),
+          ]);
+          result = { invitations, branches };
+        } else if (tab === "merchants") {
+          const [merchants, branches] = await Promise.all([
+            api.get(`${root}/merchants`),
+            api.get(`${root}/branches`),
+          ]);
+          result = { merchants, branches };
+        } else if (tab === "providers") {
+          result = await api.get("/providers/capabilities");
+        } else if (tab === "settlements") {
+          result = await api.get(`${root}/settlements/batches`);
+        } else if (tab === "ledger") {
+          const [accounts, entries] = await Promise.all([
+            api.get(`${root}/ledger/accounts`),
+            api.get(`${root}/ledger/journal-entries`),
+          ]);
+          result = { accounts, journal_entries: entries };
+        } else if (tab === "commercial") {
+          const [plans, rules, subscription] = await Promise.allSettled([
+            api.get(`${root}/commercial/plans`),
+            api.get(`${root}/commercial/commission-rules`),
+            api.get(`${root}/commercial/subscription`),
+          ]);
+          result = {
+            plans: plans.status === "fulfilled" ? plans.value : [],
+            commission_rules: rules.status === "fulfilled" ? rules.value : [],
+            subscription: subscription.status === "fulfilled" ? subscription.value : { detail: "No active subscription" },
+          };
+        } else if (tab === "loyalty") {
+          const [programs, profile] = await Promise.allSettled([
+            api.get(`${root}/loyalty/programs`),
+            api.get(`${root}/loyalty/me`),
+          ]);
+          result = {
+            programs: programs.status === "fulfilled" ? programs.value : [],
+            member_profile: profile.status === "fulfilled" ? profile.value : { detail: "Member profile not available for this account" },
+          };
+        } else if (tab === "payments") {
+          let branchId = organization?.branch_id ?? "";
+          if (!branchId) {
+            const branches = await api.get<{ id: string; name: string; code: string }[]>(`${root}/branches`);
+            branchId = branches[0]?.id ?? "";
+          }
+          if (branchId) {
+            const [payment_intents, merchants] = await Promise.all([
+              api.get(`${root}/branches/${branchId}/payment-intents`),
+              api.get(`${root}/branches/${branchId}/merchants`),
+            ]);
+            result = { payment_intents, merchants, branch_id: branchId };
+          } else {
+            result = { detail: "No accessible branch is assigned to this account." };
+          }
+        } else if (tab === "overview") {
+          if (organization?.type === "holding") {
+            const partners = await api.get("/organizations/partners");
+            result = { partners };
+          } else {
+            const [members, merchants, settlements, branches] = await Promise.allSettled([
+              api.get(`${root}/members`),
+              api.get(`${root}/merchants`),
+              api.get(`${root}/settlements/batches`),
+              api.get(`${root}/branches`),
+            ]);
+            result = {
+              members: members.status === "fulfilled" ? members.value : [],
+              merchants: merchants.status === "fulfilled" ? merchants.value : [],
+              settlements: settlements.status === "fulfilled" ? settlements.value : [],
+              branches: branches.status === "fulfilled" ? branches.value : [],
+            };
+          }
+        }
+        if (!cancelled) setData(result ?? null);
+      } catch (err) {
+        if (!cancelled) setError(err instanceof Error ? err.message : "Unable to load this module");
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    }
+    void load();
+    return () => { cancelled = true; };
+  }, [api, user, organizationId, tab, organization?.type, organization?.branch_id]);
+
+  if (!user) return <Login onLogin={(email, password) => void login(email, password)} error={authError} busy={authBusy} />;
+
+  const isHolding = organization?.type === "holding";
+  const overviewData = (data ?? {}) as DataObject;
+  const metrics = isHolding
+    ? [{ label: "Partner organizations", value: Array.isArray(overviewData.partners) ? overviewData.partners.length : 0, note: "Connected tenants", icon: "◇" }]
+    : [
+        { label: "Members", value: Array.isArray(overviewData.members) ? overviewData.members.length : 0, note: "Registered profiles", icon: "◎" },
+        { label: "Merchants", value: Array.isArray(overviewData.merchants) ? overviewData.merchants.length : 0, note: "Onboarded businesses", icon: "▦" },
+        { label: "Branches", value: Array.isArray(overviewData.branches) ? overviewData.branches.length : 0, note: "Operating locations", icon: "⌖" },
+        { label: "Settlement batches", value: Array.isArray(overviewData.settlements) ? overviewData.settlements.length : 0, note: "Provider reconciliation", icon: "⇄" },
+      ];
+
+  const activeItem = navigation.find((item) => item.id === tab);
+
+  return (
+    <div className="app-shell">
+      <aside className="sidebar">
+        <div className="sidebar-brand">
+          <div className="brand-mark">S</div>
+          <div><strong>SAO Finance</strong><span>FINANCIAL NETWORK</span></div>
+        </div>
+        <div className="workspace-label">WORKSPACE</div>
+        <div className="org-mini">
+          <div className="org-avatar">{organization?.name?.slice(0, 1) ?? "S"}</div>
+          <div className="org-mini-copy"><strong>{organization?.name ?? "Select organization"}</strong><span>{titleCase(organization?.role ?? "no role")}</span></div>
+          <span className="chevron">⌄</span>
+        </div>
+        {["Workspace", "Network", "Operations", "Finance", "Engagement"].map((group) => (
+          <div className="nav-group" key={group}>
+            <div className="nav-group-label">{group}</div>
+            {navigation.filter((item) => item.group === group).map((item) => (
+              <button key={item.id} className={`nav-item ${tab === item.id ? "active" : ""}`} onClick={() => setTab(item.id)}>
+                <span className="nav-icon">{item.icon}</span><span>{item.label}</span>
+                {tab === item.id && <span className="nav-active-mark" />}
+              </button>
+            ))}
+          </div>
+        ))}
+        <div className="sidebar-bottom">
+          <div className="secure-card"><span className="secure-icon">⌑</span><div><strong>Secure workspace</strong><span>Tenant isolation enabled</span></div><span className="secure-check">✓</span></div>
+          <button className="profile-button" onClick={() => void logout()}>
+            <div className="user-avatar">{user.full_name.slice(0, 1).toUpperCase()}</div>
+            <div className="profile-copy"><strong>{user.full_name}</strong><span>{user.email}</span></div>
+            <span className="logout-icon">↗</span>
+          </button>
+        </div>
+      </aside>
+
+      <main className="main-area">
+        <header className="topbar">
+          <div className="breadcrumbs"><span>SAO Finance</span><b>/</b><strong>{activeItem?.label ?? "Overview"}</strong></div>
+          <div className="topbar-actions">
+            <div className="environment-pill"><span className="live-dot" /> Platform workspace</div>
+            <label className="org-select-label"><span>Organization</span>
+              <select value={organizationId} onChange={(event) => setOrganizationId(event.target.value)}>
+                {organizations.map((org) => <option key={org.organization_id} value={org.organization_id}>{org.name} · {org.role.replaceAll("_", " ")}</option>)}
+              </select>
+            </label>
+            <button className="icon-button" title="Sign out" onClick={() => void logout()}>↗</button>
+          </div>
+        </header>
+
+        <div className="page-content">
+          <div className="page-heading">
+            <div>
+              <span className="eyebrow">{organization?.code ?? "SAO FINANCE"}</span>
+              <h1>{tab === "overview" ? "Good day, " + user.full_name.split(" ")[0] : activeItem?.label}</h1>
+              <p>{tab === "overview" ? "Here is the latest view of your financial network." : `Manage and review ${activeItem?.label.toLowerCase()} for this organization.`}</p>
+            </div>
+            <div className="heading-actions"><span className="date-chip">◷ Live workspace</span></div>
+          </div>
+
+          {error && <div className="error-banner page-error">{error}</div>}
+          {tab === "overview" ? (
+            <>
+              <div className="metrics-grid">
+                {metrics.map((metric) => (
+                  <div className="metric-card" key={metric.label}>
+                    <div className="metric-top"><span>{metric.label}</span><span className="metric-icon">{metric.icon}</span></div>
+                    <div className="metric-value">{loading ? "—" : metric.value.toLocaleString()}</div>
+                    <div className="metric-note"><span className="metric-dot" />{metric.note}</div>
+                  </div>
+                ))}
+              </div>
+              <div className="overview-grid">
+                <section className="panel wide-panel">
+                  <div className="panel-heading"><div><span className="eyebrow">NETWORK ACTIVITY</span><h3>{isHolding ? "Partner organizations" : "Recent settlements"}</h3></div><button className="text-button" onClick={() => setTab(isHolding ? "partners" : "settlements")}>View all →</button></div>
+                  {loading ? <div className="loading-line" /> : isHolding
+                    ? <DataTable rows={(Array.isArray(overviewData.partners) ? overviewData.partners : []) as DataObject[]} />
+                    : <DataTable rows={(Array.isArray(overviewData.settlements) ? overviewData.settlements : []) as DataObject[]} />}
+                </section>
+                <section className="panel status-panel">
+                  <div className="panel-heading"><div><span className="eyebrow">PLATFORM STATUS</span><h3>Control environment</h3></div><span className="healthy-badge">Operational</span></div>
+                  <div className="status-row"><span className="status-symbol">✓</span><div><strong>Tenant authorization</strong><span>Organization and branch scope checks enabled</span></div></div>
+                  <div className="status-row"><span className="status-symbol">✓</span><div><strong>Accounting integrity</strong><span>Immutable, balanced journal entries</span></div></div>
+                  <div className="status-row"><span className="status-symbol">✓</span><div><strong>Provider security</strong><span>Signed webhook verification enabled</span></div></div>
+                  <div className="status-footnote">Provider live processing depends on approved credentials and integration specifications.</div>
+                </section>
+              </div>
+            </>
+          ) : (
+            <section className="panel data-panel">
+              <div className="panel-heading"><div><span className="eyebrow">{activeItem?.group.toUpperCase()}</span><h3>{activeItem?.label} directory</h3></div><span className="record-count">{loading ? "Loading…" : Array.isArray(data) ? `${data.length} records` : "Live data"}</span></div>
+              {tab === "payments" && (organization?.role === "cashier" || organization?.role === "branch_manager") && (
+                <form className="invite-form" onSubmit={(event) => void createPayment(event)}>
+                  <div className="invite-form-heading">
+                    <div><span className="eyebrow">POINT OF SALE</span><strong>Create payment request</strong><span>Development uses the mock provider only. No live funds move through this sandbox flow.</span></div>
+                  </div>
+                  <div className="invite-fields payment-fields">
+                    <label>Active merchant<select value={paymentMerchantId} onChange={(event) => setPaymentMerchantId(event.target.value)} required><option value="">Select merchant</option>{(((data as DataObject | null)?.merchants as DataObject[] | undefined) ?? []).map((merchant) => <option key={String(merchant.id)} value={String(merchant.id)}>{String(merchant.display_name)} · {String(merchant.merchant_code)}</option>)}</select></label>
+                    <label>Amount in minor units<input type="number" min="1" step="1" value={paymentAmount} onChange={(event) => setPaymentAmount(event.target.value)} placeholder="e.g. 25000" required /></label>
+                    <label>Currency<select value={paymentCurrency} onChange={(event) => setPaymentCurrency(event.target.value as "MMK" | "THB")}><option value="MMK">MMK</option><option value="THB">THB (satang)</option></select></label>
+                    <label>Member ID (optional)<input value={paymentMemberId} onChange={(event) => setPaymentMemberId(event.target.value)} placeholder="Member UUID" /></label>
+                    <button className="primary-button invite-submit" type="submit" disabled={paymentBusy || !(((data as DataObject | null)?.merchants as DataObject[] | undefined) ?? []).length}>{paymentBusy ? "Creating…" : "Create mock payment"} <span>→</span></button>
+                  </div>
+                  <div className="form-hint">MMK amounts use kyat units. THB amounts use satang (100 satang = 1 baht). A mock QR payload is not a real payment QR.</div>
+                  {paymentResult && <div className="invite-token"><div><strong>Mock payment request created</strong><span>Intent {String((paymentResult.intent as DataObject).id)} · {String((paymentResult.intent as DataObject).amount_minor)} {String((paymentResult.intent as DataObject).currency)}</span><code>{String((paymentResult.attempt as DataObject).qr_payload ?? "No QR payload returned")}</code></div></div>}
+                </form>
+              )}
+              {tab === "merchants" && organization?.role === "partner_admin" && (
+                <form className="invite-form" onSubmit={(event) => void createMerchant(event)}>
+                  <div className="invite-form-heading">
+                    <div><span className="eyebrow">MERCHANT ONBOARDING</span><strong>Register a merchant</strong><span>Partner administrators can attach a merchant to an active branch.</span></div>
+                  </div>
+                  <div className="invite-fields">
+                    <label>Branch<select value={merchantBranchId} onChange={(event) => setMerchantBranchId(event.target.value)} required><option value="">Select branch</option>{(((data as DataObject | null)?.branches as DataObject[] | undefined) ?? []).map((branch) => <option key={String(branch.id)} value={String(branch.id)}>{String(branch.name)} · {String(branch.code)}</option>)}</select></label>
+                    <label>Merchant code<input value={merchantCode} onChange={(event) => setMerchantCode(event.target.value.toUpperCase())} placeholder="SHOP_001" pattern="[A-Za-z0-9_-]{2,40}" required /></label>
+                    <label>Display name<input value={merchantName} onChange={(event) => setMerchantName(event.target.value)} placeholder="Merchant name" minLength={2} required /></label>
+                    <label>Category<input value={merchantCategory} onChange={(event) => setMerchantCategory(event.target.value)} placeholder="Retail, grocery…" /></label>
+                    <label>Contact phone<input value={merchantPhone} onChange={(event) => setMerchantPhone(event.target.value)} placeholder="+95…" /></label>
+                    <label>Contact email<input type="email" value={merchantEmail} onChange={(event) => setMerchantEmail(event.target.value)} placeholder="merchant@example.com" /></label>
+                    <button className="primary-button invite-submit" type="submit" disabled={merchantBusy}>{merchantBusy ? "Creating…" : "Register merchant"} <span>→</span></button>
+                  </div>
+                </form>
+              )}
+              {tab === "merchants" && organization?.role === "partner_admin" && (
+                <form className="invite-form status-action-form" onSubmit={(event) => void updateMerchantStatus(event)}>
+                  <div className="invite-form-heading"><div><span className="eyebrow">MERCHANT APPROVAL</span><strong>Activate or suspend merchant</strong><span>Copy the merchant ID from the directory below. Only active merchants can receive POS payment intents.</span></div></div>
+                  <div className="invite-fields">
+                    <label>Merchant ID<input value={merchantIdToUpdate} onChange={(event) => setMerchantIdToUpdate(event.target.value)} placeholder="Merchant UUID" required /></label>
+                    <label>New status<select value={merchantStatus} onChange={(event) => setMerchantStatus(event.target.value as "active" | "suspended")}><option value="active">Active</option><option value="suspended">Suspended</option></select></label>
+                    <button className="primary-button invite-submit" type="submit" disabled={merchantStatusBusy}>{merchantStatusBusy ? "Updating…" : "Update status"} <span>→</span></button>
+                  </div>
+                </form>
+              )}
+              {tab === "partners" && organization?.type === "holding" && organization?.role === "super_admin" && (
+                <form className="invite-form" onSubmit={(event) => void createPartner(event)}>
+                  <div className="invite-form-heading">
+                    <div><span className="eyebrow">PARTNER ONBOARDING</span><strong>Create partner organization</strong><span>The initial partner administrator must already have a registered SAO Finance account.</span></div>
+                  </div>
+                  <div className="invite-fields partner-fields">
+                    <label>Partner name<input value={partnerName} onChange={(event) => setPartnerName(event.target.value)} placeholder="Partner company name" minLength={2} required /></label>
+                    <label>Partner code<input value={partnerCode} onChange={(event) => setPartnerCode(event.target.value.toUpperCase())} placeholder="PARTNER_001" pattern="[A-Za-z0-9_-]{2,50}" required /></label>
+                    <label>Initial admin user ID<input value={partnerAdminUserId} onChange={(event) => setPartnerAdminUserId(event.target.value)} placeholder="Registered user UUID" required /></label>
+                    <button className="primary-button invite-submit" type="submit" disabled={partnerBusy}>{partnerBusy ? "Creating…" : "Create partner"} <span>→</span></button>
+                  </div>
+                </form>
+              )}
+              {tab === "invitations" && organization?.role === "partner_admin" && (
+                <form className="invite-form" onSubmit={(event) => void createInvitation(event)}>
+                  <div className="invite-form-heading">
+                    <div><span className="eyebrow">TEAM ACCESS</span><strong>Invite a person</strong><span>Partner admins can invite branch managers, cashiers and members.</span></div>
+                  </div>
+                  <div className="invite-fields">
+                    <label>Email address<input type="email" value={inviteEmail} onChange={(event) => setInviteEmail(event.target.value)} placeholder="person@company.com" required /></label>
+                    <label>Role<select value={inviteRole} onChange={(event) => setInviteRole(event.target.value as "cashier" | "branch_manager" | "member")}><option value="cashier">Cashier</option><option value="branch_manager">Branch manager</option><option value="member">Member</option></select></label>
+                    {inviteRole !== "member" && <label>Branch<select value={inviteBranchId} onChange={(event) => setInviteBranchId(event.target.value)} required><option value="">Select branch</option>{(((data as DataObject | null)?.branches as DataObject[] | undefined) ?? []).map((branch) => <option key={String(branch.id)} value={String(branch.id)}>{String(branch.name)} · {String(branch.code)}</option>)}</select></label>}
+                    <button className="primary-button invite-submit" type="submit" disabled={inviteBusy}>{inviteBusy ? "Creating…" : "Create invitation"} <span>→</span></button>
+                  </div>
+                  {inviteToken && <div className="invite-token"><div><strong>One-time invitation token</strong><span>Send this securely to the invited person. It is shown only once.</span><code>{inviteToken}</code></div><button type="button" onClick={() => void navigator.clipboard.writeText(inviteToken)}>Copy token</button></div>}
+                </form>
+              )}
+              {loading ? <div className="loading-state"><div className="spinner" />Loading organization data…</div> : data === null ? <div className="empty-state"><strong>Select an organization</strong></div> : <DataView data={data} />}
+            </section>
+          )}
+          <footer className="page-footer"><span>SAO Finance · Platform v1.0</span><span>MMK and THB ledgers remain separate · No implicit FX</span></footer>
+        </div>
+      </main>
+    </div>
+  );
+}
