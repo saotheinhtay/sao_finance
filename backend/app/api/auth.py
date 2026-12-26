@@ -127,6 +127,18 @@ def _issue_tokens(user: User, db: Session) -> "TokenOutput":
     return TokenOutput(access_token=create_access_token(user.id), refresh_token=refresh)
 
 
+def _enforce_mfa_attempt_limit(user_id: UUID) -> None:
+    key = "sao:auth:mfa:attempt:" + str(user_id)
+    try:
+        attempts = redis_client.incr(key)
+        if attempts == 1:
+            redis_client.expire(key, 300)
+    except RedisError as exc:
+        raise HTTPException(status_code=503, detail="MFA attempt limiter is unavailable") from exc
+    if attempts > 5:
+        raise HTTPException(status_code=429, detail="Too many MFA attempts. Restart login later.")
+
+
 def _create_mfa_challenge(user: User) -> str:
     now = datetime.now(timezone.utc)
     payload = {
@@ -266,7 +278,21 @@ def login_mfa(payload: MFALoginInput, request: Request, db: Session = Depends(ge
     if not user or not user.is_active or not user.mfa_enabled:
         raise HTTPException(status_code=401, detail="MFA challenge is invalid or expired")
     set_user_context(db, user.id)
-    factor = _consume_mfa_factor(db, user, payload.code, payload.recovery_code)
+    _enforce_mfa_attempt_limit(user.id)
+    now = datetime.now(timezone.utc)
+    if user.locked_until and user.locked_until > now:
+        raise HTTPException(status_code=401, detail="Invalid MFA verification code")
+    try:
+        factor = _consume_mfa_factor(db, user, payload.code, payload.recovery_code)
+    except HTTPException as exc:
+        if exc.status_code == 401:
+            user.failed_login_attempts += 1
+            if user.failed_login_attempts >= settings.login_lockout_attempts:
+                user.failed_login_attempts = 0
+                user.locked_until = now + timedelta(minutes=settings.login_lockout_minutes)
+            db.add(AuditEvent(actor_user_id=user.id, action="auth.login.mfa.failed", resource_type="user", resource_id=str(user.id)))
+            db.commit()
+        raise
     try:
         consumed = redis_client.set(
             "sao:auth:mfa:challenge:" + hashlib.sha256(challenge_id.encode()).hexdigest(),
@@ -278,6 +304,8 @@ def login_mfa(payload: MFALoginInput, request: Request, db: Session = Depends(ge
     if not consumed:
         db.rollback()
         raise HTTPException(status_code=401, detail="MFA challenge has already been used")
+    user.failed_login_attempts = 0
+    user.locked_until = None
     user.last_login_at = datetime.now(timezone.utc)
     tokens = _issue_tokens(user, db)
     db.add(AuditEvent(actor_user_id=user.id, action=f"auth.login.mfa.{factor}", resource_type="user", resource_id=str(user.id)))
