@@ -111,6 +111,7 @@ class RewardRedemption(Base):
     member_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("members.id", ondelete="RESTRICT"), nullable=False, index=True)
     reward_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("reward_definitions.id", ondelete="RESTRICT"), nullable=False)
     point_transaction_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("point_transactions.id", ondelete="RESTRICT"), nullable=False)
+    points_spent: Mapped[int] = mapped_column(BigInteger, nullable=False)
     voucher_code: Mapped[str] = mapped_column(String(40), nullable=False)
     status: Mapped[RewardRedemptionStatus] = mapped_column(Enum(RewardRedemptionStatus, name="reward_redemption_status", values_callable=lambda items: [item.value for item in items]), nullable=False, default=RewardRedemptionStatus.ISSUED)
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
