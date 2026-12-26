@@ -42,6 +42,7 @@ type LoginResponse = {
   token_type?: string;
   mfa_required?: boolean;
   mfa_challenge_token?: string | null;
+  mfa_challenge_purpose?: "login" | "privileged_enrollment" | null;
 };
 
 type DataObject = Record<string, unknown>;
@@ -120,12 +121,17 @@ function DataView({ data }: { data: unknown }) {
 }
 
 function Login({
-  onLogin, onVerifyMfa, onCancelMfa, challengeToken, error, busy,
+  onLogin, onVerifyMfa, onConfirmRequiredMfa, onFinishRequiredMfa, onCancelMfa,
+  challengeToken, challengePurpose, requiredEnrollment, error, busy,
 }: {
   onLogin: (email: string, password: string) => void;
   onVerifyMfa: (code: string, recoveryCode?: string) => void;
+  onConfirmRequiredMfa: (code: string) => Promise<string[]>;
+  onFinishRequiredMfa: () => void;
   onCancelMfa: () => void;
   challengeToken: string | null;
+  challengePurpose: "login" | "privileged_enrollment" | null;
+  requiredEnrollment: { secret: string; provisioning_uri: string; issuer: string } | null;
   error: string;
   busy: boolean;
 }) {
@@ -134,8 +140,14 @@ function Login({
   const [code, setCode] = useState("");
   const [recoveryCode, setRecoveryCode] = useState("");
   const [useRecovery, setUseRecovery] = useState(false);
-  const submit = (event: FormEvent) => {
+  const [recoveryCodes, setRecoveryCodes] = useState<string[]>([]);
+  const submit = async (event: FormEvent) => {
     event.preventDefault();
+    if (challengePurpose === "privileged_enrollment") {
+      const issued = await onConfirmRequiredMfa(code);
+      setRecoveryCodes(issued);
+      return;
+    }
     if (challengeToken) onVerifyMfa(useRecovery ? "" : code, useRecovery ? recoveryCode : undefined);
     else onLogin(email, password);
   };
@@ -153,24 +165,39 @@ function Login({
       <div className="login-form-side">
         <form className="login-card" onSubmit={submit}>
           <div className="brand-mark">S</div>
-          <span className="eyebrow">{challengeToken ? "SECOND FACTOR REQUIRED" : "WELCOME BACK"}</span>
-          <h2>{challengeToken ? "Verify your identity" : "Sign in to SAO Finance"}</h2>
-          <p className="muted">{challengeToken ? "Enter the six-digit code from your authenticator app." : "Use your organization account to continue."}</p>
+          <span className="eyebrow">{challengeToken ? (challengePurpose === "privileged_enrollment" ? "SECURITY SETUP REQUIRED" : "SECOND FACTOR REQUIRED") : "WELCOME BACK"}</span>
+          <h2>{challengeToken ? (challengePurpose === "privileged_enrollment" ? (recoveryCodes.length ? "Save your recovery codes" : "Set up authenticator MFA") : "Verify your identity") : "Sign in to SAO Finance"}</h2>
+          <p className="muted">{challengeToken ? (challengePurpose === "privileged_enrollment" ? (recoveryCodes.length ? "These one-time codes are shown only once. Store them securely before continuing." : "Your role requires MFA. Scan the QR code, then verify the six-digit code from your authenticator app.") : "Enter the six-digit code from your authenticator app.") : "Use your organization account to continue."}</p>
           {!challengeToken ? (
             <>
               <label>Email address<input type="email" autoComplete="username" value={email} onChange={(event) => setEmail(event.target.value)} placeholder="name@company.com" required /></label>
               <label>Password<input type="password" autoComplete="current-password" value={password} onChange={(event) => setPassword(event.target.value)} placeholder="Enter your password" required /></label>
             </>
+          ) : challengePurpose === "privileged_enrollment" ? (
+            recoveryCodes.length ? (
+              <div className="recovery-codes"><ul>{recoveryCodes.map((item) => <li key={item}>{item}</li>)}</ul></div>
+            ) : requiredEnrollment ? (
+              <>
+                <div className="mfa-qr-code" role="img" aria-label="Required authenticator enrollment QR code"><QRCodeSVG value={requiredEnrollment.provisioning_uri} size={220} level="M" includeMargin /></div>
+                <div className="secret-value">{requiredEnrollment.secret}</div>
+                <label>Six-digit authenticator code<input inputMode="numeric" pattern="[0-9]{6}" maxLength={6} value={code} onChange={(event) => setCode(event.target.value.replace(/\\D/g, ""))} required /></label>
+              </>
+            ) : <p className="muted">Preparing secure enrollment…</p>
           ) : useRecovery ? (
             <label>Recovery code<input autoComplete="one-time-code" value={recoveryCode} onChange={(event) => setRecoveryCode(event.target.value)} placeholder="Enter one unused recovery code" required /></label>
           ) : (
             <label>Authenticator code<input inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} value={code} onChange={(event) => setCode(event.target.value.replace(/\D/g, ""))} placeholder="000000" required /></label>
           )}
           {error && <div className="error-banner">{error}</div>}
-          <button className="primary-button full" type="submit" disabled={busy || (challengeToken ? (useRecovery ? recoveryCode.length < 12 : code.length !== 6) : !email || !password)}>
-            {busy ? "Verifying…" : challengeToken ? "Verify and sign in" : "Sign in"} <span>→</span>
-          </button>
-          {challengeToken && (
+          {!(challengePurpose === "privileged_enrollment" && recoveryCodes.length > 0) && (
+            <button className="primary-button full" type="submit" disabled={busy || (challengeToken ? (challengePurpose === "privileged_enrollment" ? code.length !== 6 : (useRecovery ? recoveryCode.length < 12 : code.length !== 6)) : !email || !password)}>
+              {busy ? "Verifying…" : challengeToken ? (challengePurpose === "privileged_enrollment" ? "Confirm MFA enrollment" : "Verify and sign in") : "Sign in"} <span>→</span>
+            </button>
+          )}
+          {challengePurpose === "privileged_enrollment" && recoveryCodes.length > 0 && (
+            <button className="primary-button full" type="button" onClick={onFinishRequiredMfa}>I saved my recovery codes — continue <span>→</span></button>
+          )}
+          {challengeToken && challengePurpose !== "privileged_enrollment" && (
             <div className="mfa-login-actions">
               <button type="button" className="text-button" onClick={() => setUseRecovery((value) => !value)}>{useRecovery ? "Use authenticator code" : "Use a recovery code"}</button>
               <button type="button" className="text-button" onClick={onCancelMfa}>Back to password sign in</button>
@@ -318,6 +345,8 @@ export default function App() {
   const [error, setError] = useState("");
   const [authError, setAuthError] = useState("");
   const [mfaChallengeToken, setMfaChallengeToken] = useState<string | null>(null);
+  const [mfaChallengePurpose, setMfaChallengePurpose] = useState<"login" | "privileged_enrollment" | null>(null);
+  const [requiredEnrollment, setRequiredEnrollment] = useState<{ secret: string; provisioning_uri: string; issuer: string } | null>(null);
   const [inviteEmail, setInviteEmail] = useState("");
   const [inviteRole, setInviteRole] = useState<"cashier" | "branch_manager" | "member">("cashier");
   const [inviteBranchId, setInviteBranchId] = useState("");
@@ -357,10 +386,18 @@ export default function App() {
       const result = await api.post<LoginResponse>("/auth/login", { email, password });
       if (result.mfa_required && result.mfa_challenge_token) {
         setMfaChallengeToken(result.mfa_challenge_token);
+        const purpose = result.mfa_challenge_purpose ?? "login";
+        setMfaChallengePurpose(purpose);
+        if (purpose === "privileged_enrollment") {
+          const enrollment = await api.post<{ secret: string; provisioning_uri: string; issuer: string }>(
+            "/auth/mfa/required/enroll", { challenge_token: result.mfa_challenge_token },
+          );
+          setRequiredEnrollment(enrollment);
+        }
         return;
       }
       if (!result.access_token || !result.refresh_token) throw new Error("Authentication response is incomplete");
-      setMfaChallengeToken(null);
+      setMfaChallengeToken(null); setMfaChallengePurpose(null); setRequiredEnrollment(null);
       api.setTokens(result as TokenPair);
       const [profile, orgs] = await Promise.all([
         api.get<User>("/auth/me"),
@@ -393,11 +430,47 @@ export default function App() {
       ]);
       setUser(profile); setOrganizations(orgs);
       setOrganizationId(orgs[0]?.organization_id ?? "");
-      setTab("overview"); setMfaChallengeToken(null);
+      setTab("overview"); setMfaChallengeToken(null); setMfaChallengePurpose(null); setRequiredEnrollment(null);
     } catch (err) {
       api.clearTokens();
       setAuthError(err instanceof Error ? err.message : "MFA verification failed");
     } finally { setAuthBusy(false); }
+  }
+
+  async function confirmRequiredMfa(code: string): Promise<string[]> {
+    if (!mfaChallengeToken) return [];
+    setAuthBusy(true); setAuthError("");
+    try {
+      const result = await api.post<TokenPair & { recovery_codes: string[] }>("/auth/mfa/required/confirm", {
+        challenge_token: mfaChallengeToken, code,
+      });
+      api.setTokens(result);
+      return result.recovery_codes;
+    } catch (err) {
+      api.clearTokens();
+      setAuthError(err instanceof Error ? err.message : "Required MFA enrollment failed");
+      return [];
+    } finally { setAuthBusy(false); }
+  }
+
+  async function finishRequiredMfa() {
+    setAuthBusy(true); setAuthError("");
+    try {
+      const [profile, orgs] = await Promise.all([
+        api.get<User>("/auth/me"), api.get<Organization[]>("/organizations/mine"),
+      ]);
+      setUser(profile); setOrganizations(orgs);
+      setOrganizationId(orgs[0]?.organization_id ?? ""); setTab("overview");
+      setMfaChallengeToken(null); setMfaChallengePurpose(null); setRequiredEnrollment(null);
+    } catch (err) {
+      api.clearTokens();
+      setAuthError(err instanceof Error ? err.message : "Unable to finish MFA enrollment");
+    } finally { setAuthBusy(false); }
+  }
+
+  function cancelMfa() {
+    api.clearTokens(); setMfaChallengeToken(null); setMfaChallengePurpose(null);
+    setRequiredEnrollment(null); setAuthError("");
   }
 
   async function createPayment(event: FormEvent) {
@@ -664,8 +737,12 @@ export default function App() {
   if (!user) return <Login
     onLogin={(email, password) => void login(email, password)}
     onVerifyMfa={(code, recoveryCode) => void verifyMfa(code, recoveryCode)}
-    onCancelMfa={() => { setMfaChallengeToken(null); setAuthError(""); }}
+    onConfirmRequiredMfa={confirmRequiredMfa}
+    onFinishRequiredMfa={() => void finishRequiredMfa()}
+    onCancelMfa={cancelMfa}
     challengeToken={mfaChallengeToken}
+    challengePurpose={mfaChallengePurpose}
+    requiredEnrollment={requiredEnrollment}
     error={authError}
     busy={authBusy}
   />;
