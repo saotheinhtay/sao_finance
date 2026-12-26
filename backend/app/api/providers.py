@@ -18,7 +18,7 @@ from app.models.identity import AuditEvent, MembershipRole, User
 from app.models.payment_intent import PaymentIntent, PaymentIntentStatus
 from app.models.provider import PaymentAttempt, ProviderAttemptStatus, ProviderCode, ProviderWebhookEvent
 from app.providers.base import PaymentRequest
-from app.providers.registry import get_payment_provider
+from app.providers.registry import get_payment_provider, get_provider_capabilities
 from app.schemas.provider import PaymentAttemptCreate
 
 router = APIRouter(tags=["payment providers"])
@@ -207,6 +207,11 @@ async def receive_provider_webhook(provider_code: str, request: Request,
             return {"accepted": True, "duplicate": True}
         raise HTTPException(status_code=409, detail="Webhook event conflicts with an existing event")
     return {"accepted": True, "duplicate": False, "payment_status": target_status.value}
+
+
+@router.get("/providers/capabilities")
+def provider_capabilities():
+    return get_provider_capabilities()
 
 
 router.include_router(pos_router)
