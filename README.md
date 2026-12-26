@@ -65,7 +65,7 @@ The frontend uses an in-memory access/refresh token session. Reloading the page 
 - Authentication, refresh-token rotation, Redis IP rate limiting, timed account lockout, audit events, organization and branch administration.
 - One-time partner invitations for branch managers, cashiers, and members; raw tokens are returned once for manual secure delivery.
 - Partner-scoped member profiles, one-time staff/member invitations, and merchant onboarding/approval.
-- Branch-scoped POS payment intents and idempotency.
+- Branch-scoped POS payment intents and idempotency, merchant activation/suspension, and mock cashier payment request/QR flow.
 - Immutable double-entry ledger, MMK/THB separation, and reversals.
 - Mock provider adapter, signed webhooks, replay protection.
 - Subscription plans, versioned hybrid commission rules, and fee quotes.
