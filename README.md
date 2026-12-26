@@ -32,7 +32,7 @@ Requirements: Docker Engine and Docker Compose.
 
        cp .env.example .env
 
-2. Replace SECRET_KEY and MOCK_WEBHOOK_SECRET with local random values. Do not use production credentials in a development environment.
+2. Replace SECRET_KEY and MOCK_WEBHOOK_SECRET with local random values. Do not use production credentials in a development environment. The Postgres init script creates a non-superuser `sao_app` role for API traffic; Alembic uses the separate privileged `MIGRATION_DATABASE_URL`.
 
 3. Build and start the stack:
 
@@ -41,6 +41,10 @@ Requirements: Docker Engine and Docker Compose.
 4. Apply the database migrations:
 
        docker compose exec api alembic upgrade head
+
+   The API runtime connects as `sao_app` (subject to forced row-level security). Alembic connects as `sao` through `MIGRATION_DATABASE_URL`. For an existing Postgres volume created before the app-role init script was added, create the role once with:
+
+       docker compose exec -T db psql -U sao -d sao_finance < docker/postgres/init/01-create-app-role.sql
 
 5. Create the initial SAO Holding organization and first super-admin. This is a one-time interactive operation:
 
