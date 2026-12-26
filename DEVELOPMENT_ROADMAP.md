@@ -141,7 +141,9 @@ The software foundation is implemented in stages, but SAO Finance is not approve
 - [x] Add weekly Dependabot updates for pip, npm, GitHub Actions, and Docker.
 - [x] CodeQL Python and JavaScript/TypeScript analysis completed successfully (runs 52024992298 and 52024997983).
 - [ ] Review initial CodeQL findings and Dependabot update proposals.
-- [ ] Add SBOM generation, container vulnerability scanning, and signed release artifacts.
+- [x] Add source/image SBOM generation, container vulnerability scanning, and signed SBOM attestations.
+- [ ] Add signed container-image releases and image-digest build provenance.
+- [ ] Pin third-party GitHub Actions to reviewed full commit SHAs.
 - [ ] Pin third-party GitHub Actions to reviewed full commit SHAs.
 
 
@@ -149,6 +151,10 @@ The software foundation is implemented in stages, but SAO Finance is not approve
 - [x] Build backend and frontend images in a dedicated supply-chain workflow.
 - [x] Scan both images for HIGH/CRITICAL OS and library vulnerabilities.
 - [x] Generate a CycloneDX source SBOM and retain scan reports as workflow artifacts.
-- [ ] Verify supply-chain workflow execution and review initial findings.
-- [ ] Add image-specific SBOMs, build provenance, signed images, and a release vulnerability gate.
+- [x] Generate separate CycloneDX SBOMs for backend and frontend container images.
+- [x] Create Sigstore-backed attestations for source and image SBOMs, plus SBOM artifact provenance.
+- [x] Add a published-release gate that blocks releases when either image report contains HIGH/CRITICAL vulnerabilities (unfixed findings excluded).
+- [ ] Verify the updated supply-chain workflow and review its first image-level findings.
+- [ ] Publish images to GHCR and add signed image digests plus container-image build provenance.
+- [ ] Review CodeQL and Dependabot findings; pin third-party GitHub Actions to reviewed full commit SHAs.
 
