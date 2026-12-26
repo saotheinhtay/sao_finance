@@ -605,6 +605,16 @@ export default function App() {
                   </div>
                 </form>
               )}
+              {tab === "merchants" && organization?.role === "partner_admin" && (
+                <form className="invite-form status-action-form" onSubmit={(event) => void updateMerchantStatus(event)}>
+                  <div className="invite-form-heading"><div><span className="eyebrow">MERCHANT APPROVAL</span><strong>Activate or suspend merchant</strong><span>Copy the merchant ID from the directory below. Only active merchants can receive POS payment intents.</span></div></div>
+                  <div className="invite-fields">
+                    <label>Merchant ID<input value={merchantIdToUpdate} onChange={(event) => setMerchantIdToUpdate(event.target.value)} placeholder="Merchant UUID" required /></label>
+                    <label>New status<select value={merchantStatus} onChange={(event) => setMerchantStatus(event.target.value as "active" | "suspended")}><option value="active">Active</option><option value="suspended">Suspended</option></select></label>
+                    <button className="primary-button invite-submit" type="submit" disabled={merchantStatusBusy}>{merchantStatusBusy ? "Updating…" : "Update status"} <span>→</span></button>
+                  </div>
+                </form>
+              )}
               {tab === "partners" && organization?.type === "holding" && organization?.role === "super_admin" && (
                 <form className="invite-form" onSubmit={(event) => void createPartner(event)}>
                   <div className="invite-form-heading">
