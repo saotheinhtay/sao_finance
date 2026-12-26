@@ -55,13 +55,14 @@ Requirements: Docker Engine and Docker Compose.
 6. Open the frontend and API documentation:
    - Dashboard: http://localhost:5173
    - FastAPI OpenAPI UI: http://localhost:8000/docs
-   - Health check: http://localhost:8000/health
+   - Liveness check: http://localhost:8000/health
+   - Readiness check (PostgreSQL + Redis): http://localhost:8000/health/ready
 
 The frontend uses an in-memory access/refresh token session. Reloading the page requires signing in again. Production deployment should use Secure, HttpOnly, SameSite refresh-token cookies and a strict CORS allowlist.
 
 ## Current implemented modules
 
-- Authentication, refresh-token rotation, audit events, organization and branch administration.
+- Authentication, refresh-token rotation, Redis IP rate limiting, timed account lockout, audit events, organization and branch administration.
 - Partner-scoped member profiles and merchant onboarding/approval.
 - Branch-scoped POS payment intents and idempotency.
 - Immutable double-entry ledger, MMK/THB separation, and reversals.
