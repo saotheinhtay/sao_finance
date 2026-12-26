@@ -127,6 +127,13 @@ def test_only_holding_super_admin_can_provision_child_partner():
         assert invalid_parent.value.status_code == 400
         db.rollback()
 
+        # A holding with child partners cannot be retyped as a partner.
+        with pytest.raises(DBAPIError):
+            holding_a.organization_type = OrganizationType.PARTNER
+            db.flush()
+        db.rollback()
+        holding_a = db.get(Organization, holding_a.id)
+
         # Direct database writes cannot create a nested partner or make a
         # holding organization a child, even if application checks are bypassed.
         with pytest.raises(DBAPIError):
