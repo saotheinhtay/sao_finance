@@ -100,6 +100,8 @@ def create_membership(organization_id: UUID, payload: MembershipCreate,
     allowed = {MembershipRole.BRANCH_MANAGER, MembershipRole.CASHIER, MembershipRole.MEMBER}
     if payload.role not in allowed:
         raise HTTPException(status_code=403, detail="Partner admins cannot grant administrative roles")
+    if payload.role in {MembershipRole.BRANCH_MANAGER, MembershipRole.CASHIER} and payload.branch_id is None:
+        raise HTTPException(status_code=400, detail="Branch managers and cashiers must be assigned to a branch")
     if payload.branch_id is not None:
         branch = db.get(Branch, payload.branch_id)
         if not branch or branch.organization_id != organization_id or not branch.is_active:
