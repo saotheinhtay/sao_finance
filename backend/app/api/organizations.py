@@ -26,6 +26,32 @@ def require_org_role(db: Session, user: User, organization_id: UUID, roles: set[
         raise HTTPException(status_code=403, detail="Insufficient organization permissions")
     return membership
 
+def require_branch_role(
+    db: Session,
+    user: User,
+    organization_id: UUID,
+    branch_id: UUID,
+    roles: set[MembershipRole],
+) -> Membership:
+    branch = db.scalar(select(Branch).where(
+        Branch.id == branch_id,
+        Branch.organization_id == organization_id,
+        Branch.is_active.is_(True),
+    ))
+    if not branch:
+        raise HTTPException(status_code=404, detail="Branch not found")
+    membership = db.scalar(select(Membership).where(
+        Membership.user_id == user.id,
+        Membership.organization_id == organization_id,
+        Membership.branch_id == branch_id,
+        Membership.is_active.is_(True),
+        Membership.role.in_(roles),
+    ))
+    if not membership:
+        raise HTTPException(status_code=403, detail="Insufficient branch permissions")
+    return membership
+
+
 def _audit(db: Session, actor: User, organization_id: UUID, action: str, resource_type: str, resource_id: UUID) -> None:
     db.add(AuditEvent(actor_user_id=actor.id, organization_id=organization_id,
                       action=action, resource_type=resource_type, resource_id=str(resource_id)))
@@ -89,7 +115,7 @@ def create_branch(organization_id: UUID, payload: BranchCreate,
 @router.post("/{organization_id}/memberships", status_code=status.HTTP_201_CREATED)
 def create_membership(organization_id: UUID, payload: MembershipCreate,
                       db: Session = Depends(get_db), user: User = Depends(get_current_user)):
-    actor_membership = require_org_role(db, user, organization_id, {MembershipRole.PARTNER_ADMIN})
+    require_org_role(db, user, organization_id, {MembershipRole.PARTNER_ADMIN})
     organization = db.get(Organization, organization_id)
     target_user = db.get(User, payload.user_id)
     if not organization or organization.organization_type != OrganizationType.PARTNER or not organization.is_active:
