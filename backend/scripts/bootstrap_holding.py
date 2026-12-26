@@ -10,7 +10,7 @@ import os
 import re
 import sys
 from getpass import getpass
-from sqlalchemy import select
+from sqlalchemy import select, text
 from app.db.session import SessionLocal
 from app.core.security import hash_password
 from app.models.identity import AuditEvent, Membership, MembershipRole, Organization, OrganizationType, User
@@ -35,6 +35,8 @@ def main() -> int:
         print("Passwords must match and contain at least 12 characters.", file=sys.stderr)
         return 2
     with SessionLocal() as db:
+        # Serialize concurrent bootstrap attempts across processes (PostgreSQL).
+        db.execute(text("SELECT pg_advisory_xact_lock(731904221)"))
         existing_holding = db.scalar(select(Organization.id).where(Organization.organization_type == OrganizationType.HOLDING).limit(1))
         if existing_holding:
             print("Refusing: a holding organization already exists.", file=sys.stderr)
