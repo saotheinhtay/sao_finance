@@ -177,6 +177,7 @@ def test_payment_provider_and_journal_routes_reject_foreign_tenant_resources():
             display_name="Foreign Merchant", status=MerchantStatus.ACTIVE,
         )
         db.add(merchant_b)
+        db.flush()
         db.add(PaymentIntent(
             id=foreign_intent_id, organization_id=org_b_id,
             branch_id=branch_b.id, merchant_id=merchant_b.id,
