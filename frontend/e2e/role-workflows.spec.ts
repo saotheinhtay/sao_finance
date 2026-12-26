@@ -54,6 +54,9 @@ async function signInAsPrivilegedRole(page: Page, role: "partner_admin" | "cashi
     if (method === "POST" && path === "/organizations/partner-org-1/branches") {
       return route.fulfill({ status: 201, json: { id: "branch-2", name: "North", code: "NORTH" } });
     }
+    if (method === "PATCH" && path === "/organizations/partner-org-1/members/member-1/status") {
+      return route.fulfill({ json: { id: "member-1", status: "suspended", changed: true } });
+    }
     if (method === "PATCH" && path === "/organizations/partner-org-1/branches/branch-1/status") {
       return route.fulfill({ json: { id: "branch-1", is_active: false, changed: true } });
     }
@@ -109,4 +112,15 @@ test("partner administrator can create and deactivate a branch", async ({ page }
   await page.getByLabel("Branch ID").fill("branch-1");
   await page.getByLabel("New status").last().selectOption("inactive");
   await page.getByRole("button", { name: /Update branch status/i }).click();
+});
+
+
+test("partner administrator can suspend a member from the directory", async ({ page }) => {
+  await signInAsPrivilegedRole(page, "partner_admin");
+  await page.getByRole("button", { name: "Members" }).click();
+
+  await expect(page.getByText("Activate or suspend member")).toBeVisible();
+  await page.getByLabel("Member ID").fill("member-1");
+  await page.getByLabel("New status").selectOption("suspended");
+  await page.getByRole("button", { name: /Update member status/i }).click();
 });
