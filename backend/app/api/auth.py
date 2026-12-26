@@ -13,7 +13,7 @@ from app.api.deps import get_current_user
 from app.core.security import create_access_token, hash_password, hash_refresh_token, verify_password
 from app.core.config import settings
 from app.db.session import get_db
-from app.core.tenant import set_user_context
+from app.core.tenant import set_user_context, set_refresh_token_context
 from app.models.identity import AuditEvent, RefreshSession, User
 
 router = APIRouter(prefix="/auth", tags=["authentication"])
@@ -103,6 +103,7 @@ def login(payload: LoginInput, request: Request, db: Session = Depends(get_db)):
 @router.post("/refresh", response_model=TokenOutput)
 def refresh(payload: RefreshInput, db: Session = Depends(get_db)):
     token_hash = hash_refresh_token(payload.refresh_token)
+    set_refresh_token_context(db, token_hash)
     session = db.scalar(select(RefreshSession).where(RefreshSession.token_hash == token_hash).with_for_update())
     now = datetime.now(timezone.utc)
     if not session or session.revoked_at or session.expires_at <= now:
