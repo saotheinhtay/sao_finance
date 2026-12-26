@@ -386,14 +386,22 @@ def mfa_disable(payload: MFADisableInput, db: Session = Depends(get_db), current
 def refresh(payload: RefreshInput, db: Session = Depends(get_db)):
     token_hash = hash_refresh_token(payload.refresh_token)
     set_refresh_token_context(db, token_hash)
-    session = db.scalar(select(RefreshSession).where(RefreshSession.token_hash == token_hash).with_for_update())
-    now = datetime.now(timezone.utc)
-    if not session or session.revoked_at or session.expires_at <= now:
+    # Read the owner without locking the session, then lock in the same
+    # user-before-session order used by MFA enrollment to avoid deadlocks.
+    candidate = db.scalar(select(RefreshSession).where(RefreshSession.token_hash == token_hash))
+    if not candidate:
         raise HTTPException(status_code=401, detail="Refresh token is invalid or expired")
-    user = db.scalar(select(User).where(User.id == session.user_id).with_for_update())
+    user = db.scalar(select(User).where(User.id == candidate.user_id).with_for_update())
     if not user or not user.is_active:
         raise HTTPException(status_code=401, detail="User is unavailable")
     set_user_context(db, user.id)
+    session = db.scalar(select(RefreshSession).where(
+        RefreshSession.id == candidate.id,
+        RefreshSession.token_hash == token_hash,
+    ).with_for_update())
+    now = datetime.now(timezone.utc)
+    if not session or session.revoked_at or session.expires_at <= now:
+        raise HTTPException(status_code=401, detail="Refresh token is invalid or expired")
     if user.mfa_enabled:
         # MFA-enrolled accounts must not retain a refresh path created before MFA was enabled.
         session.revoked_at = now
