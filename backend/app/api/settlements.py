@@ -15,6 +15,8 @@ from app.models.ledger import LedgerAccount, LedgerAccountType
 from app.schemas.ledger import JournalEntryCreate, JournalLineCreate
 from app.services.ledger import post_journal_entry
 from app.models.settlement import SettlementBatch, SettlementBatchStatus, SettlementLine, SettlementLineStatus
+from app.models.member import Member, MemberStatus
+from app.models.loyalty import LoyaltyProgram, PointTransaction, PointTransactionType
 from app.schemas.settlement import SettlementApproval, SettlementBatchCreate
 
 router = APIRouter(prefix="/organizations", tags=["settlements"])
@@ -189,6 +191,39 @@ def approve_settlement_batch(organization_id: UUID, batch_id: UUID,
         if not attempt:
             raise HTTPException(status_code=409, detail="A matched payment attempt is no longer eligible for settlement")
         attempt.status = ProviderAttemptStatus.SETTLED
+        intent = db.get(PaymentIntent, attempt.payment_intent_id)
+        if intent and intent.member_id:
+            member = db.scalar(select(Member).where(
+                Member.id == intent.member_id,
+                Member.organization_id == organization_id,
+                Member.status == MemberStatus.ACTIVE,
+            ))
+            program = db.scalar(select(LoyaltyProgram).where(
+                LoyaltyProgram.organization_id == organization_id,
+                LoyaltyProgram.currency == intent.currency,
+                LoyaltyProgram.is_active.is_(True),
+            ))
+            if member and program and program.earn_points_per_major_unit > 0:
+                minor_units_per_major = 1 if intent.currency == "MMK" else 100
+                points = (intent.amount_minor // minor_units_per_major) * program.earn_points_per_major_unit
+                if points > 0:
+                    point_key = "settlement-earn-" + str(attempt.id)
+                    existing_points = db.scalar(select(PointTransaction.id).where(
+                        PointTransaction.organization_id == organization_id,
+                        PointTransaction.idempotency_key == point_key,
+                    ))
+                    if not existing_points:
+                        point_tx = PointTransaction(
+                            organization_id=organization_id, program_id=program.id,
+                            member_id=member.id, transaction_type=PointTransactionType.EARN,
+                            points_delta=points, source_type="settlement",
+                            source_id=str(batch.id), idempotency_key=point_key,
+                            created_by_user_id=user.id,
+                        )
+                        db.add(point_tx)
+                        db.add(AuditEvent(actor_user_id=user.id, organization_id=organization_id,
+                                          action="loyalty.points.earn", resource_type="point_transaction",
+                                          resource_id=str(point_tx.id)))
     batch.status = SettlementBatchStatus.APPROVED
     batch.approved_by_user_id = user.id
     batch.approved_at = datetime.now(timezone.utc)
