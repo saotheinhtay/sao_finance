@@ -117,3 +117,11 @@ The software foundation is implemented in stages, but SAO Finance is not approve
 - [x] PostgreSQL migrations, backend tests (including adapter/idempotency/webhook cases), and backend Docker build passed (run 52024509739: https://github.com/saotheinhtay/sao_finance/actions/runs/52024509739).
 - [ ] Obtain official provider API specifications, sandbox credentials, and certification before live integration.
 
+
+
+## Phase 26 — Sensitive payment-operation rate limiting
+- [x] Add atomic Redis fixed-window limiter using Lua increment/expiry.
+- [x] Apply per-tenant/user quotas to payment-intent and provider-attempt creation.
+- [x] Hash identity material in Redis keys and fail closed on Redis outages.
+- [x] Make limits configurable and test 429/Retry-After behavior, invalid settings, and Redis failure.
+- [ ] Tune limits using production traffic and provider contract quotas.
