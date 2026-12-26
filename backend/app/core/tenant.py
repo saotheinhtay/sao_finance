@@ -1,4 +1,4 @@
-"""Transaction-safe tenant context for PostgreSQL row-level security."""
+"""Transaction-safe tenant and authenticated-user context for PostgreSQL RLS."""
 from uuid import UUID
 from sqlalchemy import text
 from sqlalchemy.orm import Session
@@ -10,6 +10,14 @@ def set_tenant_context(db: Session, organization_id: UUID) -> None:
     db.execute(
         text("SELECT set_config('app.current_organization_id', :organization_id, false)"),
         {"organization_id": str(organization_id)},
+    )
+
+
+def set_user_context(db: Session, user_id: UUID) -> None:
+    """Set identity only from a user resolved by trusted authentication code."""
+    db.execute(
+        text("SELECT set_config('app.current_user_id', :user_id, false)"),
+        {"user_id": str(user_id)},
     )
 
 
