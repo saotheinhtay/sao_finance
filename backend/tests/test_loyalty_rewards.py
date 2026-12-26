@@ -4,6 +4,7 @@ from uuid import UUID, uuid4
 from fastapi.testclient import TestClient
 from sqlalchemy import func, select
 from app.db.session import SessionLocal
+from app.core.tenant import set_tenant_context
 from app.main import app
 from app.core.security import create_access_token
 from app.models.identity import Organization, OrganizationType, User, Membership, MembershipRole, Branch
@@ -29,6 +30,7 @@ def setup_loyalty_case():
                        full_name="Loyalty Cashier", password_hash="not-used")
         db.add_all([org, member_user, cashier])
         db.flush()
+        set_tenant_context(db, org.id)
         branch = Branch(organization_id=org.id, name="Loyalty Branch", code="MAIN")
         db.add(branch)
         db.flush()
@@ -69,11 +71,11 @@ def setup_loyalty_case():
         )
         db.add(intent)
         db.commit()
-        return org.id, member_user.id, cashier.id, member.id, program.id, reward.id, intent.id
+        return org.id, member_user.id, cashier.id, member.id, program.id, reward.id, intent.id, branch.id
 
 
 def test_member_points_tier_redemption_and_pos_discount():
-    org_id, member_user_id, cashier_id, member_id, program_id, reward_id, intent_id = setup_loyalty_case()
+    org_id, member_user_id, cashier_id, member_id, program_id, reward_id, intent_id, branch_id = setup_loyalty_case()
     member_token = create_access_token(member_user_id)
     cashier_token = create_access_token(cashier_id)
 
@@ -97,7 +99,7 @@ def test_member_points_tier_redemption_and_pos_discount():
 
     applied = client.post(
         f"/api/v1/organizations/{org_id}/branches/" +
-        f"{_branch_for_intent(intent_id)}/loyalty/vouchers/{voucher_code}/redeem",
+        f"{branch_id}/loyalty/vouchers/{voucher_code}/redeem",
         json={"payment_intent_id": str(intent_id)},
         headers={"Authorization": f"Bearer {cashier_token}"},
     )
@@ -106,6 +108,7 @@ def test_member_points_tier_redemption_and_pos_discount():
     assert applied.json()["amount_minor"] == 9500
 
     with SessionLocal() as db:
+        set_tenant_context(db, org_id)
         intent = db.get(PaymentIntent, intent_id)
         voucher = db.scalar(
             select(RewardRedemption).where(RewardRedemption.voucher_code == voucher_code)
@@ -118,7 +121,3 @@ def test_member_points_tier_redemption_and_pos_discount():
         assert voucher.applied_to_payment_intent_id == intent_id
         assert balance == 300
 
-
-def _branch_for_intent(intent_id):
-    with SessionLocal() as db:
-        return db.get(PaymentIntent, intent_id).branch_id
