@@ -56,7 +56,7 @@ jobs:
       MIGRATION_DATABASE_URL: postgresql+psycopg://sao:sao_test_password@localhost:5432/sao_finance_test
       SECRET_KEY: ci-only-not-a-production-secret
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
