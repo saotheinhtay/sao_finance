@@ -177,6 +177,7 @@ function Login({
                 if (resetPassword !== resetConfirm) throw new Error("Passwords do not match.");
                 await onCompletePasswordReset(resetToken, resetPassword);
                 setResetNotice("Password reset successfully. Sign in with your new password.");
+                setResetPassword(""); setResetConfirm("");
                 setResetMode("login");
                 window.history.replaceState({}, "", window.location.pathname);
               }
