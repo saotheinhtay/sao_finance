@@ -13,8 +13,8 @@
 - Remaining: execute bootstrap in the controlled environment, comprehensive endpoint-level cross-tenant tests, invitations, MFA, rate limiting, and security hardening.
 
 ## Phase 3 — Members, merchants, and POS
-- Member registration and profiles.
-- Merchant onboarding, branches, cashier workflows, POS payment intents.
+- [x] Organization-scoped member profile model, migration, partner-admin enrollment and paginated member directory.
+- Remaining: self-service member onboarding, invitations/verification, merchant onboarding, branch-scoped cashier workflows, POS payment intents.
 - Subscription plan and entitlement foundations.
 
 ## Phase 4 — Financial core
