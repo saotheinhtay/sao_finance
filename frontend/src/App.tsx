@@ -47,6 +47,18 @@ type LoginResponse = {
 
 type DataObject = Record<string, unknown>;
 
+type DeviceSession = {
+  id: string;
+  current: boolean;
+  created_at: string;
+  last_used_at: string | null;
+  expires_at: string;
+  revoked_at: string | null;
+  active: boolean;
+  user_agent: string;
+  ip_address: string | null;
+};
+
 const navigation: { id: Tab; label: string; icon: string; group: string }[] = [
   { id: "overview", label: "Overview", icon: "⌂", group: "Workspace" },
   { id: "partners", label: "Partners", icon: "◇", group: "Workspace" },
@@ -289,6 +301,45 @@ function SecuritySettings({ api, user, onUserUpdate }: {
   const [password, setPassword] = useState("");
   const [recoveryCode, setRecoveryCode] = useState("");
   const [useRecovery, setUseRecovery] = useState(false);
+  const [sessions, setSessions] = useState<DeviceSession[]>([]);
+  const [sessionsBusy, setSessionsBusy] = useState(false);
+  const [sessionMessage, setSessionMessage] = useState("");
+
+  async function loadSessions() {
+    setSessionsBusy(true);
+    try {
+      setSessions(await api.get<DeviceSession[]>("/auth/sessions"));
+      setSessionMessage("");
+    } catch (err) {
+      setSessionMessage(err instanceof Error ? err.message : "Unable to load sessions");
+    } finally {
+      setSessionsBusy(false);
+    }
+  }
+
+  useEffect(() => { void loadSessions(); }, [api]);
+
+  async function revokeSession(sessionId: string) {
+    setSessionsBusy(true); setSessionMessage("");
+    try {
+      await api.delete<void>(`/auth/sessions/${sessionId}`);
+      await loadSessions();
+      setSessionMessage("The selected session has been revoked.");
+    } catch (err) {
+      setSessionMessage(err instanceof Error ? err.message : "Unable to revoke session");
+    } finally { setSessionsBusy(false); }
+  }
+
+  async function revokeOtherSessions() {
+    setSessionsBusy(true); setSessionMessage("");
+    try {
+      const result = await api.delete<{ revoked_count: number }>("/auth/sessions/revoke-others");
+      await loadSessions();
+      setSessionMessage(`${result.revoked_count} other session(s) revoked. This session remains active.`);
+    } catch (err) {
+      setSessionMessage(err instanceof Error ? err.message : "Unable to revoke other sessions");
+    } finally { setSessionsBusy(false); }
+  }
 
   async function startEnrollment() {
     setBusy(true); setError(""); setMessage("");
@@ -344,6 +395,32 @@ function SecuritySettings({ api, user, onUserUpdate }: {
     <section className="panel data-panel security-panel">
       <div className="panel-heading"><div><span className="eyebrow">ACCOUNT PROTECTION</span><h3>Multi-factor authentication</h3></div><span className={user.mfa_enabled ? "healthy-badge" : "status"}>{user.mfa_enabled ? "Enabled" : "Not enabled"}</span></div>
       <div className="security-content">
+        <div className="session-management">
+          <div className="panel-heading">
+            <div><span className="eyebrow">ACTIVE DEVICES</span><h4>Signed-in sessions</h4></div>
+            <button className="secondary-button" type="button" onClick={() => void loadSessions()} disabled={sessionsBusy}>Refresh</button>
+          </div>
+          <p className="muted">Review browsers and devices using your account. Revoking a session blocks its refresh token and invalidates its session-bound access tokens immediately.</p>
+          {sessionMessage && <div className="success-banner">{sessionMessage}</div>}
+          {sessionsBusy && sessions.length === 0 ? <div className="loading-line" /> : sessions.length === 0 ? <p className="muted">No session records found.</p> : (
+            <div className="session-list">
+              {sessions.map((session) => (
+                <div className="security-status-row" key={session.id}>
+                  <span className="status-symbol">{session.active ? "✓" : "○"}</span>
+                  <div className="session-details">
+                    <strong>{session.user_agent} {session.current ? "· This device" : ""}</strong>
+                    <span>{session.ip_address ?? "IP unavailable"} · Signed in {new Date(session.created_at).toLocaleString()}</span>
+                    <span>{session.active ? "Active" : session.revoked_at ? `Revoked ${new Date(session.revoked_at).toLocaleString()}` : "Expired"}</span>
+                  </div>
+                  {session.active && <button className="danger-button" type="button" onClick={() => void revokeSession(session.id)} disabled={sessionsBusy}>{session.current ? "Sign out this device" : "Revoke"}</button>}
+                </div>
+              ))}
+            </div>
+          )}
+          {sessions.some((session) => session.active && !session.current) && (
+            <button className="danger-button" type="button" onClick={() => void revokeOtherSessions()} disabled={sessionsBusy}>Sign out all other devices</button>
+          )}
+        </div>
         <p className="muted">Use an authenticator app as a second factor when signing in. Recovery codes are single-use and are displayed only when issued.</p>
         {error && <div className="error-banner">{error}</div>}
         {message && <div className="success-banner">{message}</div>}
