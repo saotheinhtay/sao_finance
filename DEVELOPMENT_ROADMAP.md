@@ -114,6 +114,6 @@ The software foundation is implemented in stages, but SAO Finance is not approve
 - [x] Bind provider-attempt idempotency keys to the original payment intent and reject cross-intent reuse.
 - [x] Cover webhook duplicate replay, event-ID payload mutation, terminal-state conflicts, stale timestamps, and oversized payloads.
 - [x] Add mock adapter contract tests and verify MMPay/PromptPay remain disabled until formally onboarded.
-- [ ] Verify backend CI with the provider hardening tests.
+- [x] PostgreSQL migrations, backend tests (including adapter/idempotency/webhook cases), and backend Docker build passed (run 52024509739: https://github.com/saotheinhtay/sao_finance/actions/runs/52024509739).
 - [ ] Obtain official provider API specifications, sandbox credentials, and certification before live integration.
 
