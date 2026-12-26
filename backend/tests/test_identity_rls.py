@@ -63,6 +63,17 @@ def test_membership_rls_allows_self_discovery_and_selected_tenant_admin_view():
         # The actor's own memberships remain discoverable across tenants;
         # other users' rows are visible only in the selected organization.
         assert {row.id for row in selected} == {own_a.id, own_b.id, colleague_a.id}
+        assert colleague_b.id not in {row.id for row in selected}
+
+        # A tenant-scoped insert cannot create a membership in another tenant.
+        db.add(Membership(user_id=colleague.id, organization_id=org_b.id,
+                          role=MembershipRole.MEMBER))
+        with pytest.raises(DBAPIError):
+            db.flush()
+        db.rollback()
+        db.execute(text("SELECT set_config('app.current_user_id', '', false)"))
+        db.execute(text("SELECT set_config('app.current_organization_id', '', false)"))
+        db.commit()
 
 
 def test_refresh_session_rls_limits_pre_auth_lookup_to_presented_hash():
