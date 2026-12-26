@@ -123,6 +123,7 @@ function DataView({ data }: { data: unknown }) {
 function Login({
   onLogin, onVerifyMfa, onConfirmRequiredMfa, onFinishRequiredMfa, onCancelMfa,
   onRequestPasswordReset, onCompletePasswordReset,
+  onRequestEmailVerification, onConfirmEmailVerification,
   challengeToken, challengePurpose, requiredEnrollment, error, busy,
 }: {
   onLogin: (email: string, password: string) => void;
@@ -132,6 +133,8 @@ function Login({
   onCancelMfa: () => void;
   onRequestPasswordReset: (email: string) => Promise<void>;
   onCompletePasswordReset: (token: string, password: string) => Promise<void>;
+  onRequestEmailVerification: (email: string) => Promise<void>;
+  onConfirmEmailVerification: (token: string) => Promise<void>;
   challengeToken: string | null;
   challengePurpose: "login" | "privileged_enrollment" | null;
   requiredEnrollment: { secret: string; provisioning_uri: string; issuer: string } | null;
@@ -144,13 +147,14 @@ function Login({
   const [recoveryCode, setRecoveryCode] = useState("");
   const [useRecovery, setUseRecovery] = useState(false);
   const [recoveryCodes, setRecoveryCodes] = useState<string[]>([]);
-  const [resetMode, setResetMode] = useState<"login" | "request" | "complete">(() => new URLSearchParams(window.location.search).has("reset_token") ? "complete" : "login");
+  const [resetMode, setResetMode] = useState<"login" | "request" | "complete" | "verification-request" | "verify">(() => { const params = new URLSearchParams(window.location.search); return params.has("verify_email_token") ? "verify" : params.has("reset_token") ? "complete" : "login"; });
   const [resetPassword, setResetPassword] = useState("");
   const [resetConfirm, setResetConfirm] = useState("");
   const [resetNotice, setResetNotice] = useState("");
   const [resetError, setResetError] = useState("");
   const [resetBusy, setResetBusy] = useState(false);
   const resetToken = new URLSearchParams(window.location.search).get("reset_token") ?? "";
+  const verificationToken = new URLSearchParams(window.location.search).get("verify_email_token") ?? "";
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     if (challengePurpose === "privileged_enrollment") {
@@ -172,6 +176,15 @@ function Login({
               if (resetMode === "request") {
                 await onRequestPasswordReset(email);
                 setResetNotice("If the account exists, password reset instructions will be sent.");
+              } else if (resetMode === "verification-request") {
+                await onRequestEmailVerification(email);
+                setResetNotice("If the account exists and needs verification, instructions will be sent.");
+              } else if (resetMode === "verify") {
+                if (!verificationToken) throw new Error("Email verification link is missing.");
+                await onConfirmEmailVerification(verificationToken);
+                setResetNotice("Email address verified. You can now sign in.");
+                setResetMode("login");
+                window.history.replaceState({}, "", window.location.pathname);
               } else {
                 if (!resetToken) throw new Error("Password reset link is missing.");
                 if (resetPassword !== resetConfirm) throw new Error("Passwords do not match.");
@@ -185,15 +198,15 @@ function Login({
             finally { setResetBusy(false); }
           }}>
             <div className="brand-mark">S</div><span className="eyebrow">ACCOUNT RECOVERY</span>
-            <h2>{resetMode === "request" ? "Reset your password" : "Choose a new password"}</h2>
-            <p className="muted">{resetMode === "request" ? "Enter your account email. If it is registered, we will send a one-time recovery link." : "Use at least 12 characters. Your other sessions will be signed out after the reset."}</p>
-            {resetMode === "request" ? <label>Email address<input type="email" autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} placeholder="name@company.com" required /></label> : <>
+            <h2>{resetMode === "request" ? "Reset your password" : resetMode === "verification-request" ? "Verify your email" : resetMode === "verify" ? "Activate your account" : "Choose a new password"}</h2>
+            <p className="muted">{resetMode === "request" ? "Enter your account email. If it is registered, we will send a one-time recovery link." : resetMode === "verification-request" ? "Enter your account email. If verification is still required, we will send a new activation link." : resetMode === "verify" ? "Confirm your email address to activate your SAO Finance account." : "Use at least 12 characters. Your other sessions will be signed out after the reset."}</p>
+            {resetMode === "request" || resetMode === "verification-request" ? <label>Email address<input type="email" autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} placeholder="name@company.com" required /></label> : resetMode === "verify" ? <p className="muted">Your verification link is one-time and expires after 24 hours.</p> : <>
               <label>New password<input type="password" autoComplete="new-password" minLength={12} value={resetPassword} onChange={(event) => setResetPassword(event.target.value)} required /></label>
               <label>Confirm new password<input type="password" autoComplete="new-password" minLength={12} value={resetConfirm} onChange={(event) => setResetConfirm(event.target.value)} required /></label>
             </>}
             {resetNotice && <div className="success-banner">{resetNotice}</div>}
             {resetError && <div className="error-banner">{resetError}</div>}
-            <button className="primary-button full" type="submit" disabled={resetBusy || (resetMode === "request" ? !email : resetPassword.length < 12 || resetConfirm.length < 12)}>{resetBusy ? "Please wait…" : resetMode === "request" ? "Send reset instructions" : "Update password"} <span>→</span></button>
+            <button className="primary-button full" type="submit" disabled={resetBusy || (resetMode === "request" || resetMode === "verification-request" ? !email : resetMode === "verify" ? !verificationToken : resetPassword.length < 12 || resetConfirm.length < 12)}>{resetBusy ? "Please wait…" : resetMode === "request" ? "Send reset instructions" : resetMode === "verification-request" ? "Send verification link" : resetMode === "verify" ? "Verify email address" : "Update password"} <span>→</span></button>
             <button type="button" className="text-button" onClick={() => { setResetMode("login"); setResetNotice(""); setResetError(""); window.history.replaceState({}, "", window.location.pathname); }}>Back to sign in</button>
           </form>
         </div>
@@ -247,7 +260,7 @@ function Login({
           {challengePurpose === "privileged_enrollment" && recoveryCodes.length > 0 && (
             <button className="primary-button full" type="button" onClick={onFinishRequiredMfa}>I saved my recovery codes — continue <span>→</span></button>
           )}
-          {!challengeToken && <button type="button" className="text-button" onClick={() => { setResetMode("request"); setResetNotice(""); setResetError(""); }}>Forgot password?</button>}
+          {!challengeToken && <><button type="button" className="text-button" onClick={() => { setResetMode("request"); setResetNotice(""); setResetError(""); }}>Forgot password?</button><button type="button" className="text-button" onClick={() => { setResetMode("verification-request"); setResetNotice(""); setResetError(""); }}>Resend email verification</button></>}
           {challengeToken && challengePurpose !== "privileged_enrollment" && (
             <div className="mfa-login-actions">
               <button type="button" className="text-button" onClick={() => setUseRecovery((value) => !value)}>{useRecovery ? "Use authenticator code" : "Use a recovery code"}</button>
@@ -474,6 +487,14 @@ export default function App() {
     await api.post<{ message: string }>("/auth/password-reset/confirm", {
       token, new_password: password,
     });
+  }
+
+  async function requestEmailVerification(email: string) {
+    await api.post<{ message: string }>("/auth/email-verification/request", { email });
+  }
+
+  async function confirmEmailVerification(token: string) {
+    await api.post<{ message: string }>("/auth/email-verification/confirm", { token });
   }
 
   async function verifyMfa(code: string, recoveryCode?: string) {
@@ -803,6 +824,8 @@ export default function App() {
     onCancelMfa={cancelMfa}
     onRequestPasswordReset={requestPasswordReset}
     onCompletePasswordReset={completePasswordReset}
+    onRequestEmailVerification={requestEmailVerification}
+    onConfirmEmailVerification={confirmEmailVerification}
     challengeToken={mfaChallengeToken}
     challengePurpose={mfaChallengePurpose}
     requiredEnrollment={requiredEnrollment}
