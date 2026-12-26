@@ -4,6 +4,7 @@ on:
   push:
     paths:
       - "backend/**"
+      - "scripts/**"
       - "Dockerfile.backend"
       - "docker-compose.yml"
       - "docker/postgres/init/**"
@@ -12,6 +13,7 @@ on:
   pull_request:
     paths:
       - "backend/**"
+      - "scripts/**"
       - "Dockerfile.backend"
       - "docker-compose.yml"
       - "docker/postgres/init/**"
@@ -65,6 +67,10 @@ jobs:
         run: |
           cp .env.example .env
           docker compose config -q
+      - name: Validate backup scripts and retention safeguards
+        run: |
+          bash -n scripts/backup_database.sh scripts/restore_database.sh scripts/verify_restore.sh scripts/prune_backups.sh backend/tests/test_backup_scripts.sh
+          bash backend/tests/test_backup_scripts.sh
       - name: Create non-superuser application role
         env:
           PGPASSWORD: sao_test_password
