@@ -56,7 +56,7 @@ def setup_settlement_case():
         intent = PaymentIntent(
             organization_id=org.id, branch_id=branch.id, merchant_id=merchant.id,
             created_by_user_id=importer.id, idempotency_key=f"intent-{suffix}",
-            amount_minor=50000, currency="MMK", member_id=member.id,
+            subtotal_minor=50000, discount_minor=0, amount_minor=50000, currency="MMK", member_id=member.id,
             status=PaymentIntentStatus.SUCCEEDED,
             expires_at=datetime.now(timezone.utc) + timedelta(minutes=5),
         )
