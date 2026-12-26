@@ -33,3 +33,8 @@ def set_invitation_context(db: Session, invitation_id: UUID) -> None:
 def set_provider_webhook_mode(db: Session, enabled: bool) -> None:
     # Used only after a provider webhook signature has been verified.
     _set_context(db, "app.provider_webhook_mode", "true" if enabled else "false")
+
+
+def set_verified_provider_webhook(db: Session, enabled: bool) -> None:
+    """Mark the request as a signature-verified provider webhook for audit writes."""
+    _set_context(db, "app.verified_provider_webhook", "true" if enabled else "false")
