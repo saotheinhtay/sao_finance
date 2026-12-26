@@ -1,4 +1,5 @@
 """PostgreSQL RLS coverage for membership discovery and refresh sessions."""
+from datetime import datetime, timedelta, timezone
 from uuid import uuid4
 
 from sqlalchemy import select, text
@@ -72,9 +73,7 @@ def test_refresh_session_rls_limits_pre_auth_lookup_to_presented_hash():
         raw_b = f"raw-refresh-b-{suffix}"
         session_a = RefreshSession(
             user_id=user_a.id, token_hash=hash_refresh_token(raw_a),
-            expires_at=__import__("datetime").datetime.now(
-                __import__("datetime").timezone.utc
-            ) + __import__("datetime").timedelta(days=1),
+            expires_at=datetime.now(timezone.utc) + timedelta(days=1),
         )
         session_b = RefreshSession(
             user_id=user_b.id, token_hash=hash_refresh_token(raw_b),
