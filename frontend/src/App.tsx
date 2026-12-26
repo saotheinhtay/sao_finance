@@ -159,6 +159,10 @@ export default function App() {
   const [inviteBranchId, setInviteBranchId] = useState("");
   const [inviteToken, setInviteToken] = useState("");
   const [inviteBusy, setInviteBusy] = useState(false);
+  const [partnerName, setPartnerName] = useState("");
+  const [partnerCode, setPartnerCode] = useState("");
+  const [partnerAdminUserId, setPartnerAdminUserId] = useState("");
+  const [partnerBusy, setPartnerBusy] = useState(false);
 
   const organization = organizations.find((item) => item.organization_id === organizationId);
 
@@ -185,6 +189,29 @@ export default function App() {
       setAuthError(err instanceof Error ? err.message : "Unable to sign in");
     } finally {
       setAuthBusy(false);
+    }
+  }
+
+  async function createPartner(event: FormEvent) {
+    event.preventDefault();
+    if (!organizationId) return;
+    setPartnerBusy(true);
+    setError("");
+    try {
+      await api.post("/organizations/partners", {
+        parent_id: organizationId,
+        name: partnerName,
+        code: partnerCode,
+        initial_admin_user_id: partnerAdminUserId,
+      });
+      setPartnerName("");
+      setPartnerCode("");
+      setPartnerAdminUserId("");
+      setData(await api.get("/organizations/partners"));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Unable to create partner");
+    } finally {
+      setPartnerBusy(false);
     }
   }
 
