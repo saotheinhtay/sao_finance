@@ -7,6 +7,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request, status
 from pydantic import BaseModel, EmailStr, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
+from redis import Redis
 from redis.exceptions import RedisError
 from app.api.deps import get_current_user
 from app.core.security import create_access_token, hash_password, hash_refresh_token, verify_password
