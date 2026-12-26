@@ -1,0 +1,97 @@
+"""Cashier-scoped POS intent creation. No funds are moved by this API."""
+from datetime import datetime, timedelta, timezone
+from uuid import UUID
+from fastapi import APIRouter, Depends, HTTPException, status
+from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session
+from app.api.deps import get_current_user
+from app.api.organizations import require_branch_role
+from app.db.session import get_db
+from app.models.identity import AuditEvent, MembershipRole, User
+from app.models.merchant import Merchant, MerchantStatus
+from app.models.payment_intent import PaymentIntent, PaymentIntentStatus
+from app.schemas.payment_intent import PaymentIntentCreate
+
+router = APIRouter(prefix="/organizations", tags=["POS payment intents"])
+
+
+def _response(intent: PaymentIntent) -> dict:
+    return {
+        "id": str(intent.id),
+        "organization_id": str(intent.organization_id),
+        "branch_id": str(intent.branch_id),
+        "merchant_id": str(intent.merchant_id),
+        "amount_minor": intent.amount_minor,
+        "currency": intent.currency,
+        "status": intent.status.value,
+        "expires_at": intent.expires_at.isoformat(),
+        "created_at": intent.created_at.isoformat(),
+    }
+
+
+@router.post("/{organization_id}/branches/{branch_id}/payment-intents",
+             status_code=status.HTTP_201_CREATED)
+def create_payment_intent(organization_id: UUID, branch_id: UUID,
+                          payload: PaymentIntentCreate,
+                          db: Session = Depends(get_db),
+                          user: User = Depends(get_current_user)):
+    require_branch_role(
+        db, user, organization_id, branch_id,
+        {MembershipRole.CASHIER, MembershipRole.BRANCH_MANAGER},
+    )
+    merchant = db.scalar(select(Merchant).where(
+        Merchant.id == payload.merchant_id,
+        Merchant.organization_id == organization_id,
+        Merchant.branch_id == branch_id,
+        Merchant.status == MerchantStatus.ACTIVE,
+    ))
+    if not merchant:
+        raise HTTPException(status_code=404, detail="Active merchant not found in this branch")
+
+    existing = db.scalar(select(PaymentIntent).where(
+        PaymentIntent.organization_id == organization_id,
+        PaymentIntent.idempotency_key == payload.idempotency_key,
+    ))
+    if existing:
+        same_request = (
+            existing.branch_id == branch_id
+            and existing.merchant_id == merchant.id
+            and existing.amount_minor == payload.amount_minor
+            and existing.currency == payload.currency
+            and existing.created_by_user_id == user.id
+        )
+        if not same_request:
+            raise HTTPException(status_code=409, detail="Idempotency key was already used for a different request")
+        return _response(existing)
+
+    now = datetime.now(timezone.utc)
+    intent = PaymentIntent(
+        organization_id=organization_id,
+        branch_id=branch_id,
+        merchant_id=merchant.id,
+        created_by_user_id=user.id,
+        idempotency_key=payload.idempotency_key,
+        amount_minor=payload.amount_minor,
+        currency=payload.currency,
+        status=PaymentIntentStatus.CREATED,
+        expires_at=now + timedelta(minutes=15),
+    )
+    db.add(intent)
+    try:
+        db.flush()
+        db.add(AuditEvent(actor_user_id=user.id, organization_id=organization_id,
+                          action="pos.payment_intent.create",
+                          resource_type="payment_intent", resource_id=str(intent.id)))
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        # A concurrent request may have won the idempotency-key race.
+        winner = db.scalar(select(PaymentIntent).where(
+            PaymentIntent.organization_id == organization_id,
+            PaymentIntent.idempotency_key == payload.idempotency_key,
+        ))
+        if winner and winner.branch_id == branch_id and winner.merchant_id == merchant.id and winner.amount_minor == payload.amount_minor and winner.currency == payload.currency and winner.created_by_user_id == user.id:
+            return _response(winner)
+        raise HTTPException(status_code=409, detail="Idempotency key has already been used")
+    return _response(intent)
