@@ -548,6 +548,22 @@ export default function App() {
           ) : (
             <section className="panel data-panel">
               <div className="panel-heading"><div><span className="eyebrow">{activeItem?.group.toUpperCase()}</span><h3>{activeItem?.label} directory</h3></div><span className="record-count">{loading ? "Loading…" : Array.isArray(data) ? `${data.length} records` : "Live data"}</span></div>
+              {tab === "payments" && (organization?.role === "cashier" || organization?.role === "branch_manager") && (
+                <form className="invite-form" onSubmit={(event) => void createPayment(event)}>
+                  <div className="invite-form-heading">
+                    <div><span className="eyebrow">POINT OF SALE</span><strong>Create payment request</strong><span>Development uses the mock provider only. No live funds move through this sandbox flow.</span></div>
+                  </div>
+                  <div className="invite-fields payment-fields">
+                    <label>Active merchant<select value={paymentMerchantId} onChange={(event) => setPaymentMerchantId(event.target.value)} required><option value="">Select merchant</option>{(((data as DataObject | null)?.merchants as DataObject[] | undefined) ?? []).map((merchant) => <option key={String(merchant.id)} value={String(merchant.id)}>{String(merchant.display_name)} · {String(merchant.merchant_code)}</option>)}</select></label>
+                    <label>Amount in minor units<input type="number" min="1" step="1" value={paymentAmount} onChange={(event) => setPaymentAmount(event.target.value)} placeholder="e.g. 25000" required /></label>
+                    <label>Currency<select value={paymentCurrency} onChange={(event) => setPaymentCurrency(event.target.value as "MMK" | "THB")}><option value="MMK">MMK</option><option value="THB">THB (satang)</option></select></label>
+                    <label>Member ID (optional)<input value={paymentMemberId} onChange={(event) => setPaymentMemberId(event.target.value)} placeholder="Member UUID" /></label>
+                    <button className="primary-button invite-submit" type="submit" disabled={paymentBusy || !(((data as DataObject | null)?.merchants as DataObject[] | undefined) ?? []).length}>{paymentBusy ? "Creating…" : "Create mock payment"} <span>→</span></button>
+                  </div>
+                  <div className="form-hint">MMK amounts use kyat units. THB amounts use satang (100 satang = 1 baht). A mock QR payload is not a real payment QR.</div>
+                  {paymentResult && <div className="invite-token"><div><strong>Mock payment request created</strong><span>Intent {String((paymentResult.intent as DataObject).id)} · {String((paymentResult.intent as DataObject).amount_minor)} {String((paymentResult.intent as DataObject).currency)}</span><code>{String((paymentResult.attempt as DataObject).qr_payload ?? "No QR payload returned")}</code></div></div>}
+                </form>
+              )}
               {tab === "merchants" && organization?.role === "partner_admin" && (
                 <form className="invite-form" onSubmit={(event) => void createMerchant(event)}>
                   <div className="invite-form-heading">
