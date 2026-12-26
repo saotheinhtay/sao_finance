@@ -23,6 +23,7 @@ def _response(intent: PaymentIntent) -> dict:
         "organization_id": str(intent.organization_id),
         "branch_id": str(intent.branch_id),
         "merchant_id": str(intent.merchant_id),
+        "member_id": str(intent.member_id) if intent.member_id else None,
         "subtotal_minor": intent.subtotal_minor,
         "discount_minor": intent.discount_minor,
         "amount_minor": intent.amount_minor,
@@ -69,7 +70,7 @@ def create_payment_intent(organization_id: UUID, branch_id: UUID,
         same_request = (
             existing.branch_id == branch_id
             and existing.merchant_id == merchant.id
-            and existing.amount_minor == payload.amount_minor
+            and existing.subtotal_minor == payload.amount_minor
             and existing.currency == payload.currency
             and existing.created_by_user_id == user.id
             and existing.member_id == payload.member_id
@@ -107,7 +108,7 @@ def create_payment_intent(organization_id: UUID, branch_id: UUID,
             PaymentIntent.organization_id == organization_id,
             PaymentIntent.idempotency_key == payload.idempotency_key,
         ))
-        if winner and winner.branch_id == branch_id and winner.merchant_id == merchant.id and winner.amount_minor == payload.amount_minor and winner.currency == payload.currency and winner.created_by_user_id == user.id:
+        if winner and winner.branch_id == branch_id and winner.merchant_id == merchant.id and winner.subtotal_minor == payload.amount_minor and winner.currency == payload.currency and winner.created_by_user_id == user.id:
             return _response(winner)
         raise HTTPException(status_code=409, detail="Idempotency key has already been used")
     return _response(intent)
